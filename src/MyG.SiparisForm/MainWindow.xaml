@@ -1,9 +1,13 @@
-﻿<Window
-    x:Class="DataMalzemeTalep.MainWindow"
+<Window
+    x:Class="MyG.SiparisForm.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-    Title="DATA OTOMASYON · Malzeme Liste"
+    Title="MyG · Sipariş Form"
+    Activated="MainWindow_Activated"
+    Closing="MainWindow_Closing"
+    Icon="/Assets/app.ico"
+    Loaded="MainWindow_Loaded"
     Width="1440"
     Height="900"
     MinWidth="820"
@@ -57,20 +61,33 @@
                         Height="25"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
-                        Source="/AltinLogo.png" />
+                        Source="/Assets/app.png" />
                     <TextBlock
                         Margin="9,0,0,0"
                         VerticalAlignment="Center"
                         FontSize="11"
                         FontWeight="Bold"
-                        Foreground="#D9A514"
-                        Text="DATA OTOMASYON" />
+                        Foreground="#E04A6F"
+                        Text="MYG" />
                     <TextBlock
                         VerticalAlignment="Center"
                         FontSize="12"
                         Foreground="#D5DEEC"
-                        Text="  ·  Malzeme Liste" />
+                        Text="  ·  Sipariş Form" />
                 </StackPanel>
+                <Button
+                    x:Name="UpdateReadyButton"
+                    Grid.Column="1"
+                    Margin="0,0,10,0"
+                    Padding="12,5"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                    Click="UpdateReady_Click"
+                    FontSize="12"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    ToolTip="İndirilen güncellemeyi kurup programı yeniden başlatır"
+                    Visibility="Collapsed" />
                 <Button
                     Grid.Column="2"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True"
@@ -126,23 +143,23 @@
                 <StackPanel DockPanel.Dock="Top">
                     <StackPanel Margin="5,4,0,34" Orientation="Horizontal">
                         <Image
-                            Width="90"
-                            Height="89"
+                            Width="64"
+                            Height="64"
                             VerticalAlignment="Center"
-                            Source="/AltinLogo.png" />
+                            Source="/Assets/app.png" />
 
                         <StackPanel Margin="11,1,0,0" VerticalAlignment="Center">
                             <TextBlock
                                 FontSize="11"
                                 FontWeight="Bold"
-                                Foreground="#D9A514"
-                                Text="DATA OTOMASYON" />
+                                Foreground="#E04A6F"
+                                Text="MYG TECH" />
                             <TextBlock
                                 Margin="0,2,0,0"
                                 FontSize="16"
                                 FontWeight="SemiBold"
                                 Foreground="#F8FAFC"
-                                Text="Malzeme liste" />
+                                Text="Sipariş Form" />
                         </StackPanel>
                     </StackPanel>
 
@@ -154,9 +171,9 @@
                         Text="ÇALIŞMA ALANI" />
                     <Button
                         x:Name="DashboardNav"
-                        Background="#3B3017"
+                        Background="#3A1420"
                         Click="DashboardNav_Click"
-                        Foreground="#F2C14E"
+                        Foreground="#F07895"
                         Style="{StaticResource NavButtonStyle}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock
@@ -216,6 +233,19 @@
                             <TextBlock VerticalAlignment="Center" Text="Malzeme Kataloğu" />
                         </StackPanel>
                     </Button>
+                    <Button
+                        x:Name="SettingsNav"
+                        Click="SettingsNav_Click"
+                        Style="{StaticResource NavButtonStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Width="28"
+                                VerticalAlignment="Center"
+                                FontSize="16"
+                                Text="⚙" />
+                            <TextBlock VerticalAlignment="Center" Text="Ayarlar" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <Border
@@ -238,15 +268,18 @@
                                 FontSize="11"
                                 FontWeight="SemiBold"
                                 Foreground="#D5E2F2"
-                                Text="Yerel çalışma alanı" />
+                                Text="Ortak veri klasörü" />
                         </StackPanel>
                         <TextBlock
+                            x:Name="DataFolderText"
                             Margin="0,8,0,10"
+                            Cursor="Hand"
                             FontSize="10"
                             Foreground="#8192AA"
                             LineHeight="15"
-                            Text="Dosyalar bilgisayarınızda saklanır."
-                            TextWrapping="Wrap" />
+                            MouseLeftButtonUp="DataFolderText_Click"
+                            Text="—"
+                            TextTrimming="CharacterEllipsis" />
                         <TextBlock
                             Margin="0,2,0,7"
                             FontSize="10"
@@ -406,12 +439,12 @@
                                         Margin="0,0,0,14"
                                         Padding="9,5"
                                         HorizontalAlignment="Left"
-                                        Background="#4A3A13"
+                                        Background="#4A1424"
                                         CornerRadius="5">
                                         <TextBlock
                                             FontSize="10"
                                             FontWeight="Bold"
-                                            Foreground="#F2C14E"
+                                            Foreground="#F07895"
                                             Text="MALZEME YÖNETİMİ" />
                                     </Border>
                                     <TextBlock
@@ -451,13 +484,13 @@
                                         Width="144"
                                         Height="144"
                                         Opacity="0.8"
-                                        Stroke="#6D571B"
+                                        Stroke="#6D1F33"
                                         StrokeThickness="1" />
                                     <Ellipse
                                         Width="108"
                                         Height="108"
                                         Opacity="0.8"
-                                        Stroke="#D9A514"
+                                        Stroke="#E04A6F"
                                         StrokeThickness="1" />
                                     <Ellipse
                                         Width="72"
@@ -468,8 +501,8 @@
                                         VerticalAlignment="Center"
                                         FontSize="26"
                                         FontWeight="Bold"
-                                        Foreground="#D9A514"
-                                        Text="D" />
+                                        Foreground="#E04A6F"
+                                        Text="M" />
                                     <Ellipse
                                         Width="11"
                                         Height="11"
@@ -616,7 +649,7 @@
                                                 Width="34"
                                                 Height="34"
                                                 Margin="0,0,12,0"
-                                                Background="#3D3217"
+                                                Background="#3D1522"
                                                 CornerRadius="7">
                                                 <TextBlock
                                                     HorizontalAlignment="Center"
@@ -1023,7 +1056,7 @@
                                 <TextBlock
                                     Margin="0,6,0,16"
                                     Foreground="{StaticResource TextSecondary}"
-                                    Text="Ürün ekleyin, hücrelere tıklayarak bilgileri düzenleyin veya seçili ürünü silin. Değişiklikler catalog.xml dosyasına kaydedilir."
+                                    Text="Ürün ekleyin, hücrelere tıklayarak bilgileri düzenleyin veya seçili ürünü silin. Değişiklikler ortak klasördeki catalog.xml dosyasına kaydedilir; aynı klasörü kullanan diğer bilgisayarlar da görür."
                                     TextWrapping="Wrap" />
                                 <WrapPanel Margin="0,0,0,14">
                                     <Button
@@ -1075,6 +1108,7 @@
                                     CanUserAddRows="False"
                                     Foreground="#E2E8F0"
                                     IsReadOnly="False"
+                                    CellEditEnding="CatalogGrid_CellEditEnding"
                                     PreviewMouseWheel="CatalogGrid_PreviewMouseWheel"
                                     RowBackground="#111C30"
                                     SelectionMode="Extended"
@@ -1106,6 +1140,178 @@
                                             Header="Birim" />
                                     </DataGrid.Columns>
                                 </DataGrid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel x:Name="SettingsPanel" Visibility="Collapsed">
+                        <!--  Ortak klasör  -->
+                        <Border Margin="0,0,0,18" Padding="26" Style="{StaticResource PanelStyle}">
+                            <StackPanel>
+                                <TextBlock FontSize="18" FontWeight="Bold" Text="Ortak veri klasörü" />
+                                <TextBlock
+                                    Margin="0,6,0,14"
+                                    Foreground="{StaticResource TextSecondary}"
+                                    Text="Katalog, listeler, form logosu ve firma bilgileri bu klasörde. Diğer bilgisayarlarda da aynı bulut klasörünü seçin."
+                                    TextWrapping="Wrap" />
+                                <Border
+                                    Padding="12,9"
+                                    Background="#17243A"
+                                    BorderBrush="#33445F"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <TextBlock
+                                        x:Name="SettingsFolderText"
+                                        FontFamily="Consolas"
+                                        FontSize="12"
+                                        TextWrapping="Wrap" />
+                                </Border>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button
+                                        Margin="0,0,8,8"
+                                        Padding="14,8"
+                                        Click="ChangeDataFolder_Click"
+                                        Content="Klasörü değiştir…"
+                                        Style="{StaticResource PrimaryButtonStyle}" />
+                                    <Button
+                                        Margin="0,0,8,8"
+                                        Padding="14,8"
+                                        Click="OpenDataFolder_Click"
+                                        Content="Klasörü aç"
+                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                    <Button
+                                        Margin="0,0,8,8"
+                                        Padding="14,8"
+                                        Click="ImportLegacy_Click"
+                                        Content="Eski klasörden veri aktar…"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        ToolTip="Eski DataMalzemeTalep klasöründen katalog, liste, logo ve firma bilgisi kopyalar" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!--  Logo  -->
+                        <Border Margin="0,0,0,18" Padding="26" Style="{StaticResource PanelStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock FontSize="18" FontWeight="Bold" Text="Form logosu" />
+                                    <TextBlock
+                                        Margin="0,6,0,14"
+                                        Foreground="{StaticResource TextSecondary}"
+                                        Text="Excel ve PDF formunun sol üst köşesinde görünür. Ortak klasöre kopyalanır, tüm bilgisayarlar aynı logoyu kullanır. PNG veya JPG."
+                                        TextWrapping="Wrap" />
+                                    <WrapPanel>
+                                        <Button
+                                            Margin="0,0,8,8"
+                                            Padding="14,8"
+                                            Click="ChooseLogo_Click"
+                                            Content="Logo seç…"
+                                            Style="{StaticResource PrimaryButtonStyle}" />
+                                        <Button
+                                            Margin="0,0,8,8"
+                                            Padding="14,8"
+                                            Click="RemoveLogo_Click"
+                                            Content="Logoyu kaldır"
+                                            Style="{StaticResource SecondaryButtonStyle}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                                <Border
+                                    Grid.Column="1"
+                                    Width="170"
+                                    Height="120"
+                                    Margin="18,0,0,0"
+                                    Background="White"
+                                    BorderBrush="#33445F"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <Grid>
+                                        <Image x:Name="LogoPreview" Margin="8" Stretch="Uniform" />
+                                        <TextBlock
+                                            x:Name="NoLogoText"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Foreground="#64748B"
+                                            Text="Logo yok" />
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!--  Firma bilgileri  -->
+                        <Border Margin="0,0,0,18" Padding="26" Style="{StaticResource PanelStyle}">
+                            <StackPanel>
+                                <TextBlock FontSize="18" FontWeight="Bold" Text="Form başlığı ve firma bilgileri" />
+                                <TextBlock
+                                    Margin="0,6,0,4"
+                                    Foreground="{StaticResource TextSecondary}"
+                                    Text="Kaydedilen her Excel/PDF formunun üst kısmına yazılır. Ortak klasördeki firma.json dosyasında tutulur."
+                                    TextWrapping="Wrap" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Form başlığı" />
+                                        <TextBox x:Name="FormTitleBox" Style="{StaticResource FieldTextBoxStyle}" />
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Firma unvanı" />
+                                        <TextBox x:Name="CompanyNameBox" Style="{StaticResource FieldTextBoxStyle}" />
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Adres" />
+                                        <TextBox
+                                            x:Name="AddressBox"
+                                            MinHeight="56"
+                                            AcceptsReturn="True"
+                                            Style="{StaticResource FieldTextBoxStyle}"
+                                            TextWrapping="Wrap"
+                                            VerticalContentAlignment="Top" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Vergi dairesi" />
+                                        <TextBox x:Name="TaxOfficeBox" Style="{StaticResource FieldTextBoxStyle}" />
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Vergi no" />
+                                        <TextBox x:Name="TaxNumberBox" Style="{StaticResource FieldTextBoxStyle}" />
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="İletişim satırı (olduğu gibi yazılır)" />
+                                        <TextBox
+                                            x:Name="ContactBox"
+                                            Style="{StaticResource FieldTextBoxStyle}"
+                                            ToolTip="Ör: MAİL: satinalma@firma.com / TEL: 0274 000 00 00" />
+                                    </StackPanel>
+                                </Grid>
+                                <Button
+                                    Margin="0,18,0,0"
+                                    Padding="16,9"
+                                    HorizontalAlignment="Left"
+                                    Click="SaveCompany_Click"
+                                    Content="Firma bilgilerini kaydet"
+                                    Style="{StaticResource PrimaryButtonStyle}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!--  Hakkında / güncelleme  -->
+                        <Border Padding="26" Style="{StaticResource PanelStyle}">
+                            <StackPanel>
+                                <TextBlock FontSize="18" FontWeight="Bold" Text="Sürüm ve güncelleme" />
+                                <TextBlock
+                                    x:Name="VersionText"
+                                    Margin="0,6,0,14"
+                                    Foreground="{StaticResource TextSecondary}"
+                                    TextWrapping="Wrap" />
+                                <WrapPanel>
+                                    <Button
+                                        Margin="0,0,8,0"
+                                        Padding="14,8"
+                                        Click="CheckUpdates_Click"
+                                        Content="Güncellemeleri denetle"
+                                        Style="{StaticResource SecondaryButtonStyle}" />
+                                    <TextBlock
+                                        x:Name="UpdateStatusText"
+                                        VerticalAlignment="Center"
+                                        Foreground="{StaticResource TextSecondary}" />
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>

@@ -1,78 +1,263 @@
 using ClosedXML.Excel;
-using DataMalzemeTalep.Models;
-using DocumentFormat.OpenXml.Drawing;
+using MyG.SiparisForm.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Xml.Serialization;
 using Path = System.IO.Path;
 
-namespace DataMalzemeTalep.Services;
+namespace MyG.SiparisForm.Services;
 
+/// <summary>
+/// Ortak veri klasörü (bulut klasörü olabilir) üzerindeki tüm dosya işlemleri:
+/// catalog.xml, Listeler\*.xlsx, firma.json ve logo.(png|jpg).
+/// Yazmalar önce geçici dosyaya yapılıp sonra yerine taşınır; bulut eşitleme yarım dosya görmez.
+/// </summary>
 public sealed class DataService
 {
-    public string Root { get; } = AppContext.BaseDirectory;
-    public string CatalogPath => Path.Combine(Root, "catalog.xml");
-    public string RequestsPath => Path.Combine(Root, "Listeler");
+    public const string CatalogFileName = "catalog.xml";
+    public const string RequestsFolderName = "Listeler";
+    public const string CompanyFileName = "firma.json";
+    private const string LogoBaseName = "logo";
+    private static readonly string[] LogoExtensions = [".png", ".jpg", ".jpeg"];
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    public DataService()
+    public static string TemplateCatalogPath => Path.Combine(AppContext.BaseDirectory, "Data", CatalogFileName);
+
+    public string Root { get; }
+    public string CatalogPath => Path.Combine(Root, CatalogFileName);
+    public string RequestsPath => Path.Combine(Root, RequestsFolderName);
+    public string CompanyPath => Path.Combine(Root, CompanyFileName);
+
+    /// <summary>Klasördeki form logosu; yoksa null.</summary>
+    public string? LogoPath => LogoExtensions
+        .Select(ext => Path.Combine(Root, LogoBaseName + ext))
+        .FirstOrDefault(File.Exists);
+
+    public DataService(string root)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(CatalogPath)!);
+        Root = Path.GetFullPath(root);
+        Directory.CreateDirectory(Root);
         Directory.CreateDirectory(RequestsPath);
         if (!File.Exists(CatalogPath))
-            CreateCatalog();
+            WriteCatalog(CatalogPath, new MaterialCatalog { Materials = ReadCatalog(TemplateCatalogPath) });
     }
 
-    public List<Material> LoadCatalog()
-    {
-        var materials = ReadCatalog(CatalogPath);
+    // ---------------- Katalog ----------------
 
-        // An older app version may already have created an empty catalog.xml.
-        // In that case, recover the starter materials from the bundled template.
-        if (materials.Count == 0)
-        {
-            var templatePath = Path.Combine(Root, "Data", "catalog.xml");
-            if (File.Exists(templatePath))
-            {
-                var templateMaterials = ReadCatalog(templatePath);
-                if (templateMaterials.Count > 0)
-                {
-                    WriteCatalog(CatalogPath, new MaterialCatalog { Materials = templateMaterials });
-                    materials = templateMaterials;
-                }
-            }
-        }
+    public List<Material> LoadCatalog() => ReadCatalog(CatalogPath);
 
-        return materials;
-    }
+    public DateTime CatalogLastWriteUtc => File.Exists(CatalogPath) ? File.GetLastWriteTimeUtc(CatalogPath) : DateTime.MinValue;
 
     private static List<Material> ReadCatalog(string path)
     {
         if (!File.Exists(path))
             return [];
 
-        using var stream = File.OpenRead(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         return ((MaterialCatalog?)new XmlSerializer(typeof(MaterialCatalog)).Deserialize(stream))?.Materials ?? [];
     }
 
-    private void CreateCatalog()
-    {
-        var templatePath = Path.Combine(Root, "Data", "catalog.xml");
-        var materials = ReadCatalog(templatePath);
-        WriteCatalog(CatalogPath, new MaterialCatalog { Materials = materials });
-    }
-
-    private static void WriteCatalog(string path, MaterialCatalog catalog)
-    {
-        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
-        new XmlSerializer(typeof(MaterialCatalog)).Serialize(stream, catalog);
-    }
+    private static void WriteCatalog(string path, MaterialCatalog catalog) =>
+        WriteAtomic(path, temp =>
+        {
+            using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
+            new XmlSerializer(typeof(MaterialCatalog)).Serialize(stream, catalog);
+        });
 
     public void SaveCatalog(List<Material> materials) => WriteCatalog(CatalogPath, new MaterialCatalog { Materials = materials });
 
+    // ---------------- Firma bilgileri ----------------
+
+    public CompanyProfile LoadCompany()
+    {
+        try
+        {
+            if (File.Exists(CompanyPath))
+                return JsonSerializer.Deserialize<CompanyProfile>(File.ReadAllText(CompanyPath)) ?? new CompanyProfile();
+        }
+        catch
+        {
+            // Okunamayan firma.json: boş profil gösterilir, kaydedilince düzelir.
+        }
+
+        return new CompanyProfile();
+    }
+
+    public void SaveCompany(CompanyProfile profile) =>
+        WriteAtomic(CompanyPath, temp => File.WriteAllText(temp, JsonSerializer.Serialize(profile, JsonOptions)));
+
+    // ---------------- Logo ----------------
+
+    public void SetLogo(string sourcePath)
+    {
+        var ext = Path.GetExtension(sourcePath).ToLowerInvariant();
+        if (ext == ".jpeg")
+            ext = ".jpg";
+        if (!LogoExtensions.Contains(ext))
+            throw new InvalidOperationException("Logo PNG veya JPG olmalı.");
+
+        var target = Path.Combine(Root, LogoBaseName + ext);
+        if (string.Equals(Path.GetFullPath(sourcePath), target, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        WriteAtomic(target, temp => File.Copy(sourcePath, temp, true));
+        foreach (var other in LogoExtensions.Select(e => Path.Combine(Root, LogoBaseName + e)))
+            if (!string.Equals(other, target, StringComparison.OrdinalIgnoreCase) && File.Exists(other))
+                File.Delete(other);
+    }
+
+    public void RemoveLogo()
+    {
+        foreach (var path in LogoExtensions.Select(e => Path.Combine(Root, LogoBaseName + e)))
+            if (File.Exists(path))
+                File.Delete(path);
+    }
+
+    // ---------------- Aktarma ----------------
+
+    /// <summary>Klasör bu uygulamanın verisini (katalog veya liste) içeriyor mu?</summary>
+    public static bool LooksLikeDataFolder(string folder) =>
+        File.Exists(Path.Combine(folder, CatalogFileName)) || Directory.Exists(Path.Combine(folder, RequestsFolderName));
+
+    /// <summary>
+    /// Başka bir klasördeki veriyi (eski DataMalzemeTalep exe klasörü ya da önceki ortak klasör) bu klasöre kopyalar.
+    /// Var olan listelerin üzerine yazmaz. Katalog yalnızca overwriteCatalog true ise değiştirilir.
+    /// </summary>
+    public string ImportFrom(string sourceFolder, bool overwriteCatalog)
+    {
+        sourceFolder = Path.GetFullPath(sourceFolder);
+        if (string.Equals(sourceFolder.TrimEnd('\\', '/'), Root.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            return "Kaynak ve hedef klasör aynı.";
+
+        var report = new List<string>();
+
+        var sourceCatalog = Path.Combine(sourceFolder, CatalogFileName);
+        if (File.Exists(sourceCatalog) && overwriteCatalog)
+        {
+            var materials = ReadCatalog(sourceCatalog);
+            SaveCatalog(materials);
+            report.Add($"Katalog: {materials.Count} ürün");
+        }
+
+        var sourceLists = Path.Combine(sourceFolder, RequestsFolderName);
+        if (Directory.Exists(sourceLists))
+        {
+            int copied = 0, skipped = 0;
+            foreach (var file in Directory.GetFiles(sourceLists, "*.xlsx"))
+            {
+                var target = Path.Combine(RequestsPath, Path.GetFileName(file));
+                if (File.Exists(target)) { skipped++; continue; }
+                File.Copy(file, target);
+                File.SetLastWriteTime(target, File.GetLastWriteTime(file));
+                copied++;
+            }
+            report.Add($"Liste: {copied} kopyalandı" + (skipped > 0 ? $", {skipped} zaten vardı" : ""));
+        }
+
+        if (LogoPath is null)
+        {
+            var sourceLogo = LogoExtensions.Select(e => Path.Combine(sourceFolder, LogoBaseName + e))
+                .Concat([Path.Combine(sourceFolder, "Logo.png")])
+                .FirstOrDefault(File.Exists);
+            if (sourceLogo is not null)
+            {
+                SetLogo(sourceLogo);
+                report.Add("Logo kopyalandı");
+            }
+        }
+
+        if (LoadCompany().IsEmpty)
+        {
+            var sourceCompany = Path.Combine(sourceFolder, CompanyFileName);
+            CompanyProfile? profile = null;
+            if (File.Exists(sourceCompany))
+                profile = new DataService(sourceFolder).LoadCompany();
+            else if (Directory.Exists(sourceLists))
+                profile = Directory.GetFiles(sourceLists, "*.xlsx")
+                    .OrderByDescending(File.GetLastWriteTime)
+                    .Select(TryReadCompanyFromForm)
+                    .FirstOrDefault(p => p is not null && !p.IsEmpty);
+
+            if (profile is not null && !profile.IsEmpty)
+            {
+                SaveCompany(profile);
+                report.Add("Firma bilgileri alındı");
+            }
+        }
+
+        return report.Count == 0 ? "Aktarılacak veri bulunamadı." : string.Join("\n", report);
+    }
+
+    /// <summary>Daha önce kaydedilmiş bir form Excel'inin başlığından firma bilgilerini okur.</summary>
+    private static CompanyProfile? TryReadCompanyFromForm(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var workbook = new XLWorkbook(stream);
+            var sheet = workbook.Worksheet(1);
+            if (!sheet.Cell("A12").GetString().Trim().Equals("SIRA NO", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            static string Strip(string value, params string[] prefixes)
+            {
+                value = value.Trim();
+                foreach (var prefix in prefixes)
+                    if (value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                        return value[prefix.Length..].Trim();
+                return value;
+            }
+
+            var title = sheet.Cell("A2").GetString().Trim();
+            return new CompanyProfile
+            {
+                FormTitle = string.IsNullOrWhiteSpace(title) ? new CompanyProfile().FormTitle : title,
+                CompanyName = sheet.Cell("B6").GetString().Trim(),
+                Address = Strip(sheet.Cell("B7").GetString(), "ADRES:"),
+                TaxOffice = Strip(sheet.Cell("B8").GetString(), "VERGİ DAİRESİ:", "VERGI DAIRESI:"),
+                TaxNumber = Strip(sheet.Cell("B9").GetString(), "VERGİ NO:", "VERGI NO:"),
+                Contact = sheet.Cell("B10").GetString().Trim()
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Önce geçici dosyaya yazar, sonra hedefin yerine taşır.</summary>
+    private static void WriteAtomic(string path, Action<string> write)
+    {
+        var temp = path + ".tmp";
+        try
+        {
+            write(temp);
+            File.Move(temp, path, overwrite: true);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            TryDelete(temp);
+            throw new IOException($"{Path.GetFileName(path)} yazılamadı. Dosya başka bir programda (ör. Excel) açık olabilir.", ex);
+        }
+        catch (IOException ex) when (File.Exists(temp))
+        {
+            TryDelete(temp);
+            throw new IOException($"{Path.GetFileName(path)} yazılamadı. Dosya başka bir programda (ör. Excel) açık olabilir.", ex);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); } catch { }
+    }
+
     public List<string> GetSavedRequestFiles() =>
-        Directory.GetFiles(RequestsPath, "*.xlsx").OrderByDescending(File.GetLastWriteTime).ToList();
+        Directory.GetFiles(RequestsPath, "*.xlsx")
+            .Where(f => !Path.GetFileName(f).StartsWith("~$", StringComparison.Ordinal)) // Excel kilit dosyaları
+            .OrderByDescending(File.GetLastWriteTime).ToList();
 
     public string SaveRequest(RequestDocument request, string? existingPath = null)
     {
@@ -117,15 +302,16 @@ public sealed class DataService
 
         sheet.Range("A2:F2").Merge();
         // Company logo in the upper-left area of the form.
-        var logoPath = Path.Combine(Root, "Logo.png");
-        if (File.Exists(logoPath))
+        var company = LoadCompany();
+        var logoPath = LogoPath;
+        if (logoPath is not null)
         {
             sheet.AddPicture(logoPath)
                 .MoveTo(sheet.Cell("A2"), 5, 5)
                 .WithSize(105, 78);
         }
 
-        sheet.Cell("A2").Value = "MALZEME TALEP FORMU";
+        sheet.Cell("A2").Value = string.IsNullOrWhiteSpace(company.FormTitle) ? new CompanyProfile().FormTitle : company.FormTitle;
         sheet.Cell("A2").Style.Font.FontName = "Times New Roman";
         sheet.Cell("A2").Style.Font.FontSize = 18;
         sheet.Cell("A2").Style.Font.Bold = true;
@@ -150,11 +336,13 @@ public sealed class DataService
         foreach (var range in new[] { "B6:D6", "B7:D7", "B8:D8", "B9:D9", "B10:D10" })
             sheet.Range(range).Merge();
 
-        sheet.Cell("B6").Value = "DATA OTOMASYON ELEKTRİK SANAYİ VE TİCARET LİMİTED ŞİRKETİ";
-        sheet.Cell("B7").Value = "ADRES: ORGANİZE SANAYİ BÖLGESİ MAH. NAFİ GÜRAL CAD. NO: 3/8D\nMERKEZ/ KÜTAHYA";
-        sheet.Cell("B8").Value = "VERGİ DAİRESİ: 30 AĞUSTOS";
-        sheet.Cell("B9").Value = "VERGİ NO: 2711937105";
-        sheet.Cell("B10").Value = "MAİL: satinalma@dataotomasyon.com / muhasebe@dataotomasyon.com";
+        static string Line(string label, string value) =>
+            string.IsNullOrWhiteSpace(value) ? "" : label + value.Trim();
+        sheet.Cell("B6").Value = company.CompanyName.Trim();
+        sheet.Cell("B7").Value = Line("ADRES: ", company.Address);
+        sheet.Cell("B8").Value = Line("VERGİ DAİRESİ: ", company.TaxOffice);
+        sheet.Cell("B9").Value = Line("VERGİ NO: ", company.TaxNumber);
+        sheet.Cell("B10").Value = company.Contact.Trim();
         foreach (var address in new[] { "B6", "B7", "B8", "B9", "B10" })
         {
             sheet.Cell(address).Style.Font.FontName = "Times New Roman";
@@ -261,13 +449,18 @@ public sealed class DataService
 
         // Show normal Excel worksheet gridlines outside the explicitly bordered form.
         sheet.ShowGridLines = true;
-        workbook.SaveAs(path);
+        WriteAtomic(path, temp =>
+        {
+            using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
+            workbook.SaveAs(stream);
+        });
         return path;
     }
 
     public List<RequestItem> LoadRequest(string path)
     {
-        using var workbook = new XLWorkbook(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var workbook = new XLWorkbook(stream);
         var sheet = workbook.Worksheet(1);
         var list = new List<RequestItem>();
 

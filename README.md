@@ -1,65 +1,79 @@
-# DataMalzemeTalep
+<p align="center">
+  <img src="assets/app-256.png" width="112" alt="MyG Sipariş Form">
+</p>
 
-[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
-[![WPF](https://img.shields.io/badge/UI-WPF-0078D4?logo=windows&logoColor=white)](https://learn.microsoft.com/dotnet/desktop/wpf/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4?logo=windows&logoColor=white)](#)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE.txt)
+<h1 align="center">MyG Sipariş Form</h1>
 
-**DataMalzemeTalep**, malzeme kataloğunu yönetmek, seçilen kalemlerden talep listeleri hazırlamak ve şirket formuna uygun Excel çıktıları üretmek için geliştirilmiş masaüstü uygulamasıdır.
+<p align="center">
+  Malzeme kataloğu, sipariş/talep listeleri ve şirket formuna uygun Excel/PDF çıktısı — birden fazla bilgisayarda aynı katalogla.
+</p>
+
+<p align="center">
+  <a href="https://github.com/nicewo/MyG.SiparisForm/releases/latest/download/MyG.SiparisForm-win-Setup.exe"><b>⬇ Windows için indir</b></a> ·
+  <a href="https://github.com/nicewo/MyG.SiparisForm/releases">Sürüm geçmişi</a>
+</p>
+
+<p align="center">
+  <img alt=".NET" src="https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white">
+  <img alt="WPF" src="https://img.shields.io/badge/UI-WPF-0078D4?logo=windows&logoColor=white">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20x64-0078D4?logo=windows&logoColor=white">
+  <img alt="Lisans" src="https://img.shields.io/badge/License-GPLv3-blue.svg">
+</p>
 
 ## Özellikler
 
-- Malzeme kataloğunu XML dosyasından yükleme ve kaydetme
-- Marka, kategori, model/kod, açıklama, teknik özellik ve birim alanlarıyla katalog yönetimi
-- Talep listesi oluşturma ve düzenleme
-- Hazırlanan listeleri Excel çalışma kitabı olarak kaydetme
-- Katalog verisini PDF'den içe aktarmaya yönelik servis
-- Liste geçmişini yerel klasörde tutma
-- Şirket logosu ve özel uygulama simgesi
-- Koyu temalı, pencere boyutuna uyum sağlayan WPF arayüzü
+- **Ortak veri klasörü**: katalog, listeler, form logosu ve firma bilgileri seçtiğiniz klasörde durur. OneDrive / Google Drive / Dropbox gibi bir bulut klasörü seçilirse tüm bilgisayarlar aynı kataloğu kullanır.
+- Başka bilgisayarda yapılan değişiklikler (katalog, açık liste, yeni listeler) otomatik yüklenir; aynı anda düzenlenen katalogda çakışma sorulur, sessizce ezilmez.
+- Kategori → marka → model seçerek talep listesi hazırlama; her değişiklik Excel listesine anında kaydedilir.
+- Şirket formuna uygun Excel çıktısı; Microsoft Excel ile birebir sayfa düzeninde PDF.
+- **Seçilebilir form logosu** ve **form başlığı / firma bilgileri** (unvan, adres, vergi dairesi, vergi no, iletişim) — Ayarlar sayfasından.
+- Katalog yönetimi: ekle, düzenle, çoklu sil; Excel'e aktar / Excel'den güncelle; PDF malzeme listesinden okuma.
+- Eski *DataMalzemeTalep* klasöründen tek tıkla veri aktarma (katalog, listeler, logo, firma bilgileri).
+- **Otomatik güncelleme**: açılışta GitHub Releases denetlenir, yeni sürüm arka planda iner; başlıktaki butonla ya da program kapanınca kurulur.
 
-## Teknoloji
+## Kurulum
 
-- C# / .NET 10
-- WPF
-- ClosedXML — Excel dosyaları
-- PdfPig — PDF içeriğini okuma
-- XML — malzeme kataloğu
+1. [MyG.SiparisForm-win-Setup.exe](https://github.com/nicewo/MyG.SiparisForm/releases/latest/download/MyG.SiparisForm-win-Setup.exe) dosyasını indirip çalıştırın (yönetici izni gerekmez).
+2. İlk açılışta **ortak veri klasörünü** seçin. Birden fazla bilgisayar kullanacaksanız bulut klasörünüzün içinde bir klasör seçin (ör. `OneDrive\MyG Siparis Form`).
+3. Eski programdan geçiyorsanız aynı ekranda eski programın klasörünü (içinde `catalog.xml` ve `Listeler` olan) seçin; veriler kopyalanır.
+4. Diğer bilgisayarlarda kurup **aynı bulut klasörünü** seçin.
 
-## Gereksinimler
+> PDF çıktısı için bilgisayarda Microsoft Excel kurulu olmalıdır.
 
-- Windows x64
-- .NET 10 SDK (kaynak koddan derlemek için)
-- İnternet bağlantısı (NuGet paketlerini ilk kez geri yüklemek için)
+## Ortak klasör düzeni
+
+```
+<Ortak klasör>\
+├─ catalog.xml      malzeme kataloğu
+├─ firma.json       form başlığı ve firma bilgileri
+├─ logo.png|jpg     form logosu
+└─ Listeler\*.xlsx  kayıtlı sipariş/talep listeleri
+```
+
+Bilgisayara özel tek ayar (ortak klasörün yolu) `%APPDATA%\MyG\SiparisForm\settings.json` içindedir.
+Dosyalar önce geçici dosyaya yazılıp sonra yerine taşınır; bulut eşitleme yarım dosya görmez.
 
 ## Derleme
 
-Depoyu klonlayıp çözüm dosyasının bulunduğu dizinde çalıştırın:
-
 ```powershell
-dotnet restore DataMalzemeTalep.slnx
-dotnet build DataMalzemeTalep.slnx -c Release
+git clone https://github.com/nicewo/MyG.SiparisForm.git
+cd MyG.SiparisForm
+dotnet build MyG.SiparisForm.slnx -c Release
+dotnet run --project src/MyG.SiparisForm
 ```
 
-## Bağımsız yayın
+Gereksinim: .NET 10 SDK. Proje `EnableWindowsTargeting` sayesinde Linux'ta da derlenir (çalıştırmak için Windows gerekir).
 
-Proje dosyası Windows x64 için self-contained ve single-file yayın ayarları içerir:
+## Sürüm ve yayın
 
-```powershell
-dotnet publish DataMalzemeTalep/DataMalzemeTalep.csproj -c Release -r win-x64 --self-contained true
-```
+`master` dalına uygulama dosyası (src/, Directory.Build.props, global.json, slnx) değiştiren her push'ta
+GitHub Actions `1.0.<çalıştırma no>` sürümünü derler, [Velopack](https://velopack.io) ile paketler ve GitHub Release olarak yayınlar.
+Yalnız belge değişikliklerinde release çıkmaz. Elle yayın: **Actions → build → Run workflow**.
 
-Yayın sonrasında `Data/catalog.xml`, `Logo.png` ve `Listeler` klasörünün çalışma düzenini kontrol edin. Uygulama kataloğu ve oluşturulan listeleri çalıştırılabilir dosyanın bulunduğu dizin çevresinde tutacak şekilde tasarlanmıştır; klasörün yazılabilir olması gerekir.
+## Teknoloji
 
-## Veri dosyaları
-
-- `Data/catalog.xml`: dağıtım içindeki başlangıç kataloğu
-- `catalog.xml`: çalışma sırasında kullanılan katalog
-- `Listeler/`: oluşturulan Excel talep listeleri
-- `Logo.png`: form çıktılarında kullanılan logo
-
-Dosyaları uygulama klasörü dışına taşımadan önce yedek alın. Güncellemelerden önce katalog ve liste dosyalarını kopyalamak önerilir.
+C# / .NET 10 · WPF · ClosedXML · PdfPig · Velopack
 
 ## Lisans
 
-Bu proje [GNU GPL v3](LICENSE.txt) kapsamında yayımlanmıştır.
+[GNU GPL v3](LICENSE.txt) · © MYG TECH

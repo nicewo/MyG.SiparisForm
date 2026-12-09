@@ -3,9 +3,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
-using DataMalzemeTalep.Models;
+using MyG.SiparisForm.Models;
 
-namespace DataMalzemeTalep.Services;
+namespace MyG.SiparisForm.Services;
 
 public sealed class PdfCatalogImportService
 {

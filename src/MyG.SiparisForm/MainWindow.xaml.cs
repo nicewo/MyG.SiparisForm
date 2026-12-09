@@ -4,44 +4,148 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using ClosedXML.Excel;
-using DataMalzemeTalep.Models;
-using DataMalzemeTalep.Services;
+using MyG.SiparisForm.Models;
+using MyG.SiparisForm.Services;
 
-namespace DataMalzemeTalep;
+namespace MyG.SiparisForm;
 
 public partial class MainWindow : Window
 {
-    private readonly DataService _service = new();
+    private readonly AppSettingsService _settings;
+    private readonly UpdateService _updates = new();
+    private readonly DispatcherTimer _syncTimer = new() { Interval = TimeSpan.FromSeconds(20) };
+    private DataService _service;
     private readonly ObservableCollection<RequestItem> _items = [];
     private List<Material> _materials = [];
     private string? _currentListPath;
     private DateTime _currentListCreatedAt = DateTime.Now;
 
-    public MainWindow()
+    // Ortak (bulut) klasör eşitlemesi: başka bilgisayarın yaptığı değişiklikleri fark etmek için
+    private DateTime _catalogLoadedUtc;
+    private bool _catalogDirty;
+    private DateTime _currentListWriteUtc;
+    private string _requestsSignature = "";
+
+    public MainWindow(AppSettingsService settings)
     {
         InitializeComponent();
+        _settings = settings;
+        _service = new DataService(settings.DataFolder!);
         RequestGrid.ItemsSource = _items;
         CatalogGrid.AddHandler(Mouse.PreviewMouseWheelEvent,
             new MouseWheelEventHandler(CatalogGrid_PreviewMouseWheel), true);
 
-
-        try
-        {
-            _materials = _service.LoadCatalog();
-            CatalogGrid.ItemsSource = _materials;
-            CatalogCountText.Text = _materials.Count.ToString();
-            CategoryCombo.ItemsSource = _materials.Select(m => m.Category).Distinct().OrderBy(v => v).ToList();
-            RefreshRequests();
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(ex.Message, "Katalog hatası");
-        }
+        LoadDataFolder();
+        _syncTimer.Tick += (_, _) => CheckExternalChanges();
+        _syncTimer.Start();
 
         ShowPage("dashboard");
         UpdateCount();
+    }
+
+    private void LoadDataFolder()
+    {
+        DataFolderText.Text = _service.Root;
+        DataFolderText.ToolTip = _service.Root + "\n(Ayarlar için tıklayın)";
+        try
+        {
+            ReloadCatalog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Katalog hatası");
+        }
+
+        _requestsSignature = "";
+        RefreshRequests();
+    }
+
+    private void ReloadCatalog()
+    {
+        _materials = _service.LoadCatalog();
+        _catalogLoadedUtc = _service.CatalogLastWriteUtc;
+        _catalogDirty = false;
+        CatalogGrid.ItemsSource = _materials;
+        CatalogCountText.Text = _materials.Count.ToString();
+        RefreshCatalogSelectors();
+    }
+
+    /// <summary>Katalog kaydı; başka bilgisayarın değişikliğini sessizce ezmemek için tarih kontrolü yapar.</summary>
+    private bool SaveCatalogChecked()
+    {
+        if (_service.CatalogLastWriteUtc != _catalogLoadedUtc)
+        {
+            var answer = MessageBox.Show(this,
+                "Katalog siz düzenlerken başka bir bilgisayarda değiştirildi.\n\n" +
+                "Evet: Sizin halinizle kaydedilsin (diğer bilgisayarın değişiklikleri kaybolur).\n" +
+                "Hayır: Sizin değişiklikleriniz bırakılsın, güncel katalog yüklensin.\n" +
+                "İptal: Hiçbir şey yapma.",
+                "Katalog çakışması", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+            if (answer == MessageBoxResult.No)
+            {
+                ReloadCatalog();
+                StatusText.Text = "Güncel katalog yüklendi.";
+                return false;
+            }
+            if (answer != MessageBoxResult.Yes)
+                return false;
+        }
+
+        _service.SaveCatalog(_materials);
+        _catalogLoadedUtc = _service.CatalogLastWriteUtc;
+        _catalogDirty = false;
+        return true;
+    }
+
+    private void CatalogGrid_CellEditEnding(object? sender, DataGridCellEditEndingEventArgs e) => _catalogDirty = true;
+
+    private void MainWindow_Activated(object? sender, EventArgs e) => CheckExternalChanges();
+
+    /// <summary>Ortak klasörde başka bilgisayarın yaptığı değişiklikleri yükler.</summary>
+    private void CheckExternalChanges()
+    {
+        try
+        {
+            if (!Directory.Exists(_service.Root))
+            {
+                StatusText.Text = "Ortak klasöre şu an ulaşılamıyor: " + _service.Root;
+                return;
+            }
+
+            if (_service.CatalogLastWriteUtc != _catalogLoadedUtc)
+            {
+                if (!_catalogDirty)
+                {
+                    ReloadCatalog();
+                    StatusText.Text = "Katalog başka bir bilgisayarda güncellendi, yeniden yüklendi.";
+                }
+                else
+                {
+                    StatusText.Text = "Katalog başka bir bilgisayarda değişti. Kaydederken seçim sorulacak.";
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(_currentListPath) && File.Exists(_currentListPath) &&
+                File.GetLastWriteTimeUtc(_currentListPath) != _currentListWriteUtc)
+            {
+                _items.Clear();
+                foreach (var item in _service.LoadRequest(_currentListPath))
+                    _items.Add(item);
+                _currentListWriteUtc = File.GetLastWriteTimeUtc(_currentListPath);
+                UpdateCount();
+                StatusText.Text = "Açık liste başka bir bilgisayarda değişti, yeniden yüklendi.";
+            }
+
+            RefreshRequests();
+        }
+        catch
+        {
+            // Bulut eşitlemesi sırasında dosya anlık kilitli olabilir; sonraki turda tekrar denenir.
+        }
     }
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -169,17 +273,20 @@ public partial class MainWindow : Window
         NewRequestPanel.Visibility = page == "new" ? Visibility.Visible : Visibility.Collapsed;
         PreviousPanel.Visibility = page == "previous" ? Visibility.Visible : Visibility.Collapsed;
         CatalogPanel.Visibility = page == "catalog" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPanel.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
 
         SetNav(DashboardNav, page == "dashboard");
         SetNav(NewRequestNav, page == "new");
         SetNav(PreviousNav, page == "previous");
         SetNav(CatalogNav, page == "catalog");
+        SetNav(SettingsNav, page == "settings");
 
         PageTitle.Text = page switch
         {
             "new" => "Liste Düzenleme",
             "previous" => "Kayıtlı Listeler",
             "catalog" => "Malzeme Kataloğu",
+            "settings" => "Ayarlar",
             _ => "Genel Bakış"
         };
         PageSubtitle.Text = page switch
@@ -187,11 +294,14 @@ public partial class MainWindow : Window
             "new" => "Malzeme ekleyin; değişiklikler açık Excel listesine kaydedilir.",
             "previous" => "Kaydedilmiş Excel listelerinizi açın.",
             "catalog" => $"XML kataloğunda {_materials.Count} malzeme tanımlı.",
+            "settings" => "Ortak klasör, form logosu, firma bilgileri ve güncellemeler.",
             _ => "Malzeme listelerinizi tek yerden yönetin."
         };
 
         if (page == "previous")
             RefreshRequests();
+        if (page == "settings")
+            LoadSettingsPage();
     }
 
     private static void SetNav(Button button, bool active)
@@ -223,6 +333,7 @@ public partial class MainWindow : Window
             });
 
             _currentListPath = path;
+            _currentListWriteUtc = File.GetLastWriteTimeUtc(path);
             _currentListCreatedAt = DateTime.Now;
             _items.Clear();
             RequestNameTextBox.Text = name;
@@ -421,6 +532,7 @@ public partial class MainWindow : Window
             CreatedAt = _currentListCreatedAt,
             Items = new ObservableCollection<RequestItem>(_items)
         }, _currentListPath);
+        _currentListWriteUtc = File.GetLastWriteTimeUtc(_currentListPath);
 
         StatusText.Text = "Değişiklikler Excel listesine kaydedildi.";
         RefreshRequests();
@@ -437,6 +549,10 @@ public partial class MainWindow : Window
     private void RefreshRequests()
     {
         var files = _service.GetSavedRequestFiles();
+        var signature = string.Join("|", files.Select(f => f + File.GetLastWriteTimeUtc(f).Ticks));
+        if (signature == _requestsSignature)
+            return;
+        _requestsSignature = signature;
         var savedRequests = files.Select(path => new SavedRequest(path)).ToList();
 
         if (PreviousList is not null)
@@ -487,6 +603,7 @@ public partial class MainWindow : Window
                 _items.Add(item);
 
             _currentListPath = request.Path;
+            _currentListWriteUtc = File.GetLastWriteTimeUtc(request.Path);
             _currentListCreatedAt = File.GetCreationTime(request.Path);
             RequestNameTextBox.Text = request.Name;
             CurrentListTitle.Text = request.Name;
@@ -554,6 +671,7 @@ public partial class MainWindow : Window
             Unit = "Adet"
         };
         _materials.Add(material);
+        _catalogDirty = true;
         CatalogGrid.ItemsSource = null;
         CatalogGrid.ItemsSource = _materials;
         CatalogGrid.SelectedItem = material;
@@ -589,6 +707,7 @@ public partial class MainWindow : Window
 
         foreach (var material in selectedMaterials)
             _materials.Remove(material);
+        _catalogDirty = true;
 
         CatalogGrid.ItemsSource = null;
         CatalogGrid.ItemsSource = _materials;
@@ -597,7 +716,8 @@ public partial class MainWindow : Window
 
         try
         {
-            _service.SaveCatalog(_materials);
+            if (!SaveCatalogChecked())
+                return;
             MessageBox.Show($"{selectedMaterials.Count} ürün silindi.", "Katalog güncellendi",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
@@ -665,7 +785,9 @@ public partial class MainWindow : Window
                 }
             }
 
-            _service.SaveCatalog(_materials);
+            _catalogDirty = true;
+            if (!SaveCatalogChecked())
+                return;
             CatalogGrid.ItemsSource = null;
             CatalogGrid.ItemsSource = _materials;
             CatalogCountText.Text = _materials.Count.ToString();
@@ -893,7 +1015,9 @@ public partial class MainWindow : Window
                 }
             }
 
-            _service.SaveCatalog(_materials);
+            _catalogDirty = true;
+            if (!SaveCatalogChecked())
+                return;
             CatalogGrid.ItemsSource = null;
             CatalogGrid.ItemsSource = _materials;
             CatalogCountText.Text = _materials.Count.ToString();
@@ -945,7 +1069,8 @@ public partial class MainWindow : Window
                 material.Unit = string.IsNullOrWhiteSpace(material.Unit) ? "Adet" : material.Unit.Trim();
             }
 
-            _service.SaveCatalog(_materials);
+            if (!SaveCatalogChecked())
+                return;
             CatalogCountText.Text = _materials.Count.ToString();
             RefreshCatalogSelectors();
             MessageBox.Show("Katalog kaydedildi.", "Malzeme Kataloğu", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1072,6 +1197,290 @@ public partial class MainWindow : Window
             if (excelApp is not null && System.Runtime.InteropServices.Marshal.IsComObject(excelApp))
                 System.Runtime.InteropServices.Marshal.FinalReleaseComObject(excelApp);
         }
+    }
+
+    // ================= Ayarlar =================
+
+    private void SettingsNav_Click(object sender, RoutedEventArgs e) => ShowPage("settings");
+
+    private void DataFolderText_Click(object sender, MouseButtonEventArgs e) => ShowPage("settings");
+
+    private void LoadSettingsPage()
+    {
+        SettingsFolderText.Text = _service.Root;
+
+        var company = _service.LoadCompany();
+        FormTitleBox.Text = company.FormTitle;
+        CompanyNameBox.Text = company.CompanyName;
+        AddressBox.Text = company.Address;
+        TaxOfficeBox.Text = company.TaxOffice;
+        TaxNumberBox.Text = company.TaxNumber;
+        ContactBox.Text = company.Contact;
+
+        LoadLogoPreview();
+        VersionText.Text = $"MyG Sipariş Form v{_updates.CurrentVersion} · MYG TECH" +
+            (_updates.IsInstalled ? "" : "  (geliştirme derlemesi)");
+    }
+
+    private void LoadLogoPreview()
+    {
+        LogoPreview.Source = null;
+        var logo = _service.LogoPath;
+        if (logo is not null)
+        {
+            try
+            {
+                // Dosyayı kilitlememek için belleğe alarak yükle (bulut eşitleme/değiştirme engellenmesin)
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                image.UriSource = new Uri(logo);
+                image.EndInit();
+                image.Freeze();
+                LogoPreview.Source = image;
+            }
+            catch
+            {
+                // Bozuk görsel: "Logo yok" gösterilir.
+            }
+        }
+
+        NoLogoText.Visibility = LogoPreview.Source is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ChooseLogo_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Form logosunu seçin",
+            Filter = "Görsel (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            _service.SetLogo(dialog.FileName);
+            LoadLogoPreview();
+            StatusText.Text = "Form logosu güncellendi.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Logo kaydedilemedi:\n" + ex.Message, "Form logosu");
+        }
+    }
+
+    private void RemoveLogo_Click(object sender, RoutedEventArgs e)
+    {
+        if (_service.LogoPath is null)
+            return;
+        if (MessageBox.Show(this, "Form logosu ortak klasörden kaldırılsın mı? Diğer bilgisayarlarda da kalkar.",
+                "Form logosu", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            _service.RemoveLogo();
+            LoadLogoPreview();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Logo kaldırılamadı:\n" + ex.Message, "Form logosu");
+        }
+    }
+
+    private void SaveCompany_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _service.SaveCompany(new CompanyProfile
+            {
+                FormTitle = FormTitleBox.Text.Trim(),
+                CompanyName = CompanyNameBox.Text.Trim(),
+                Address = AddressBox.Text.Trim(),
+                TaxOffice = TaxOfficeBox.Text.Trim(),
+                TaxNumber = TaxNumberBox.Text.Trim(),
+                Contact = ContactBox.Text.Trim()
+            });
+            StatusText.Text = "Firma bilgileri kaydedildi.";
+            MessageBox.Show(this, "Firma bilgileri kaydedildi. Bundan sonra kaydedilen listelerde kullanılır.",
+                "Firma bilgileri", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Firma bilgileri kaydedilemedi:\n" + ex.Message, "Firma bilgileri");
+        }
+    }
+
+    private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{_service.Root}\"")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Klasör açılamadı");
+        }
+    }
+
+    private void ChangeDataFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Yeni ortak veri klasörünü seçin (bulut klasörü önerilir)",
+            Multiselect = false,
+            InitialDirectory = Directory.GetParent(_service.Root)?.FullName ?? ""
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        var target = Path.GetFullPath(dialog.FolderName);
+        if (string.Equals(target.TrimEnd('\\'), _service.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            var hasData = DataService.LooksLikeDataFolder(target);
+            var copy = false;
+            if (!hasData)
+            {
+                var answer = MessageBox.Show(this,
+                    "Seçilen klasör boş.\n\nMevcut katalog, listeler, logo ve firma bilgileri bu klasöre kopyalansın mı?\n" +
+                    "(Hayır derseniz başlangıç kataloğuyla boş başlanır.)",
+                    "Klasörü değiştir", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                if (answer == MessageBoxResult.Cancel)
+                    return;
+                copy = answer == MessageBoxResult.Yes;
+            }
+            else if (MessageBox.Show(this,
+                         "Seçilen klasörde zaten veri var; o klasördeki katalog ve listeler kullanılacak.\nDevam edilsin mi?",
+                         "Klasörü değiştir", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            var oldRoot = _service.Root;
+            var next = new DataService(target);
+            if (copy)
+                next.ImportFrom(oldRoot, overwriteCatalog: true);
+
+            _service = next;
+            _settings.DataFolder = next.Root;
+            _settings.Save();
+            CloseCurrentList();
+            LoadDataFolder();
+            LoadSettingsPage();
+            StatusText.Text = "Ortak klasör değiştirildi: " + next.Root;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Klasör değiştirilemedi:\n" + ex.Message, "Klasörü değiştir",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ImportLegacy_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Eski programın (catalog.xml ve Listeler) bulunduğu klasörü seçin",
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        if (!DataService.LooksLikeDataFolder(dialog.FolderName))
+        {
+            MessageBox.Show(this, "Bu klasörde catalog.xml ya da Listeler klasörü bulunamadı.", "Eski veriler");
+            return;
+        }
+
+        var overwrite = File.Exists(Path.Combine(dialog.FolderName, DataService.CatalogFileName)) &&
+            MessageBox.Show(this,
+                "Eski katalog, ortak klasördeki kataloğun yerine geçsin mi?\n\n" +
+                "Evet: Katalog eskisiyle değiştirilir.\nHayır: Katalog korunur; sadece listeler, logo ve firma bilgisi aktarılır.",
+                "Eski veriler", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+        try
+        {
+            var report = _service.ImportFrom(dialog.FolderName, overwrite);
+            LoadDataFolder();
+            LoadSettingsPage();
+            MessageBox.Show(this, report, "Eski veriler aktarıldı", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Aktarma başarısız:\n" + ex.Message, "Eski veriler",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void CloseCurrentList()
+    {
+        _currentListPath = null;
+        _items.Clear();
+        RequestNameTextBox.Text = "";
+        CurrentListTitle.Text = "Liste düzenleme";
+        UpdateCount();
+    }
+
+    // ================= Güncelleme =================
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        // Açılışta sessizce denetle; indirildiyse başlıkta buton çıkar.
+        var (ready, _) = await _updates.CheckAndDownloadAsync();
+        if (ready)
+            ShowUpdateReady();
+    }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateStatusText.Text = "Denetleniyor…";
+        var (ready, message) = await _updates.CheckAndDownloadAsync();
+        UpdateStatusText.Text = message;
+        if (ready)
+            ShowUpdateReady();
+    }
+
+    private void ShowUpdateReady()
+    {
+        UpdateReadyButton.Content = $"v{_updates.PendingVersion} hazır · Yeniden başlat";
+        UpdateReadyButton.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateReady_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            SaveCurrentListSilently();
+        }
+        catch
+        {
+            // Liste kaydı başarısız olsa da güncelleme sürsün; liste zaten her değişiklikte kaydediliyor.
+        }
+
+        _updates.ApplyAndRestart();
+    }
+
+    private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_catalogDirty &&
+            MessageBox.Show(this, "Katalogda kaydedilmemiş değişiklikler var. Kaydetmeden çıkılsın mı?",
+                "Kaydedilmemiş değişiklik", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        _syncTimer.Stop();
+        _updates.ApplyOnExit();
     }
 
     private sealed class SavedRequest(string path)

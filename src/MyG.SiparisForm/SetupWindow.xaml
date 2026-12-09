@@ -1,0 +1,107 @@
+<Window
+    x:Class="MyG.SiparisForm.SetupWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="MyG Sipariş Form · Ortak veri klasörü"
+    Width="620"
+    Background="{StaticResource AppBackground}"
+    FontFamily="Segoe UI"
+    Foreground="{StaticResource TextPrimary}"
+    Icon="/Assets/app.ico"
+    ResizeMode="NoResize"
+    SizeToContent="Height"
+    WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="28,24,28,24">
+        <StackPanel Orientation="Horizontal">
+            <Image Width="44" Height="44" Source="/Assets/app.png" />
+            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock FontSize="11" FontWeight="Bold" Foreground="#E04A6F" Text="MYG TECH" />
+                <TextBlock FontSize="19" FontWeight="SemiBold" Text="Sipariş Form kurulumu" />
+            </StackPanel>
+        </StackPanel>
+
+        <Border
+            x:Name="WarningBorder"
+            Margin="0,18,0,0"
+            Padding="12"
+            Background="#3A1420"
+            BorderBrush="#6D1F33"
+            BorderThickness="1"
+            CornerRadius="8"
+            Visibility="Collapsed">
+            <TextBlock x:Name="WarningText" Foreground="#F8C9D4" TextWrapping="Wrap" />
+        </Border>
+
+        <TextBlock
+            Margin="0,18,0,0"
+            Foreground="{StaticResource TextSecondary}"
+            LineHeight="19"
+            TextWrapping="Wrap">
+            Katalog, kayıtlı listeler, form logosu ve firma bilgileri seçtiğiniz klasörde tutulur.
+            Birden fazla bilgisayarda kullanacaksanız her birinde aynı bulut klasörünü
+            (OneDrive, Google Drive, Dropbox, Yandex Disk…) seçin; hepsi aynı kataloğu kullanır.
+        </TextBlock>
+
+        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Ortak veri klasörü" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="FolderTextBox" Style="{StaticResource FieldTextBoxStyle}" />
+            <Button
+                Grid.Column="1"
+                Margin="8,0,0,0"
+                Padding="14,8"
+                Click="BrowseFolder_Click"
+                Content="Klasör seç…"
+                Style="{StaticResource SecondaryButtonStyle}" />
+        </Grid>
+        <TextBlock
+            x:Name="FolderInfoText"
+            Margin="0,6,0,0"
+            FontSize="11"
+            Foreground="{StaticResource TextSecondary}"
+            TextWrapping="Wrap" />
+
+        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Eski verileri aktar (isteğe bağlı)" />
+        <TextBlock
+            Margin="0,0,0,6"
+            FontSize="11"
+            Foreground="{StaticResource TextSecondary}"
+            Text="Eski DataMalzemeTalep programının klasörünü seçerseniz katalog, listeler, logo ve firma bilgileri kopyalanır."
+            TextWrapping="Wrap" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="LegacyTextBox" Style="{StaticResource FieldTextBoxStyle}" />
+            <Button
+                Grid.Column="1"
+                Margin="8,0,0,0"
+                Padding="14,8"
+                Click="BrowseLegacy_Click"
+                Content="Klasör seç…"
+                Style="{StaticResource SecondaryButtonStyle}" />
+        </Grid>
+
+        <StackPanel
+            Margin="0,24,0,0"
+            HorizontalAlignment="Right"
+            Orientation="Horizontal">
+            <Button
+                Margin="0,0,8,0"
+                Padding="18,9"
+                Click="Cancel_Click"
+                Content="Çıkış"
+                Style="{StaticResource SecondaryButtonStyle}" />
+            <Button
+                Padding="18,9"
+                Click="Continue_Click"
+                Content="Devam"
+                IsDefault="True"
+                Style="{StaticResource PrimaryButtonStyle}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

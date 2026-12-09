@@ -1,7 +1,7 @@
-# DataMalzemeTalep — Claude Development Plan
+# MyG.SiparisForm — Claude Development Plan
 
 **Audit first. No code changes until the audit and roadmap are approved.**
-Repository: nicewo/DataMalzemeTalep
+Repository: nicewo/MyG.SiparisForm
 ## Mission
 Make this repository reproducible, stable, maintainable and accurately documented. Preserve existing useful behavior; avoid speculative rewrites.
 ## Phase 0: Audit only
