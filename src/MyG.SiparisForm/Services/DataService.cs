@@ -457,6 +457,24 @@ public sealed class DataService
         return path;
     }
 
+    /// <summary>Formdaki TARİH hücresi (E10). Dosya her kayıtta yeniden yazıldığı için dosya tarihine güvenilmez.</summary>
+    public DateTime? ReadRequestDate(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var workbook = new XLWorkbook(stream);
+            var cell = workbook.Worksheet(1).Cell("E10");
+            if (cell.DataType == XLDataType.DateTime)
+                return cell.GetDateTime();
+            return cell.TryGetValue<DateTime>(out var date) ? date : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public List<RequestItem> LoadRequest(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

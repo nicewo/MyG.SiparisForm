@@ -101,7 +101,15 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private void CatalogGrid_CellEditEnding(object? sender, DataGridCellEditEndingEventArgs e) => _catalogDirty = true;
+    private void CatalogGrid_CellEditEnding(object? sender, DataGridCellEditEndingEventArgs e)
+    {
+        if (e.EditAction == DataGridEditAction.Commit)
+            _catalogDirty = true;
+    }
+
+    /// <summary>Katalogda kaydedilmemiş değişiklik ya da yarım kalmış hücre düzenlemesi var mı?</summary>
+    private bool CatalogHasPendingEdits =>
+        _catalogDirty || ((System.ComponentModel.IEditableCollectionView)CatalogGrid.Items).IsEditingItem;
 
     private void MainWindow_Activated(object? sender, EventArgs e) => CheckExternalChanges();
 
@@ -118,7 +126,7 @@ public partial class MainWindow : Window
 
             if (_service.CatalogLastWriteUtc != _catalogLoadedUtc)
             {
-                if (!_catalogDirty)
+                if (!CatalogHasPendingEdits)
                 {
                     ReloadCatalog();
                     StatusText.Text = "Katalog başka bir bilgisayarda güncellendi, yeniden yüklendi.";
@@ -604,7 +612,7 @@ public partial class MainWindow : Window
 
             _currentListPath = request.Path;
             _currentListWriteUtc = File.GetLastWriteTimeUtc(request.Path);
-            _currentListCreatedAt = File.GetCreationTime(request.Path);
+            _currentListCreatedAt = _service.ReadRequestDate(request.Path) ?? File.GetLastWriteTime(request.Path);
             RequestNameTextBox.Text = request.Name;
             CurrentListTitle.Text = request.Name;
             StatusText.Text = "Açıldı: " + request.Name;
@@ -1457,6 +1465,11 @@ public partial class MainWindow : Window
 
     private void UpdateReady_Click(object sender, RoutedEventArgs e)
     {
+        if (CatalogHasPendingEdits &&
+            MessageBox.Show(this, "Katalogda kaydedilmemiş değişiklikler var. Güncelleme için program kapanınca bunlar kaybolur.\n\nYine de yeniden başlatılsın mı?",
+                "Kaydedilmemiş değişiklik", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
         try
         {
             SaveCurrentListSilently();
@@ -1471,7 +1484,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (_catalogDirty &&
+        if (CatalogHasPendingEdits &&
             MessageBox.Show(this, "Katalogda kaydedilmemiş değişiklikler var. Kaydetmeden çıkılsın mı?",
                 "Kaydedilmemiş değişiklik", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
