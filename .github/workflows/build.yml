@@ -84,15 +84,29 @@ jobs:
       - name: Download previous release (delta güncelleme için)
         if: steps.changes.outputs.release == 'true'
         continue-on-error: true # ilk sürümde önceki release yok
-        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+          # v1.0.2 paket başlığı Türkçe karakterliydi ("Sipariş"); zstd bu dosya adlarıyla delta üretemiyor.
+          # Önceki paket ASCII dışı dosya adı içeriyorsa delta atlanır, tam paket üretilir.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $bad = Get-ChildItem Releases -Filter *.nupkg -ErrorAction SilentlyContinue | Where-Object {
+            $zip = [IO.Compression.ZipFile]::OpenRead($_.FullName)
+            try { @($zip.Entries.FullName -match '[^\x00-\x7F]|%[89A-Fa-f][0-9A-Fa-f]').Count -gt 0 } finally { $zip.Dispose() }
+          }
+          if ($bad) {
+            Write-Host "Önceki paket ASCII dışı dosya adı içeriyor; delta atlanıyor."
+            Remove-Item Releases -Recurse -Force
+          }
 
+      # packTitle ASCII olmalı: kısayol ve çalıştırma dosyası adı bundan türetilir, zstd delta Türkçe karakterde bozuluyor.
       - name: Pack
         if: steps.changes.outputs.release == 'true'
         shell: pwsh
         run: |
           git log -1 --pretty=format:"%B" | Out-File -Encoding utf8 release-notes.md
           vpk pack --packId MyG.SiparisForm --packVersion $env:VERSION --packDir publish `
-            --mainExe MyG.SiparisForm.exe --packTitle "MyG Sipariş Form" --packAuthors "MYG TECH" `
+            --mainExe MyG.SiparisForm.exe --packTitle "MyG Siparis Form" --packAuthors "MYG TECH" `
             --releaseNotes release-notes.md --icon src/MyG.SiparisForm/Assets/app.ico
 
       - name: Publish GitHub Release
