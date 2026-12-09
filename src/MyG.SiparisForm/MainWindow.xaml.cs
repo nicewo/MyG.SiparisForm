@@ -740,9 +740,9 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Malzeme listesi PDF dosyasını seçin",
+            Title = "Malzeme listesi PDF dosyalarını seçin (birden fazla seçilebilir)",
             Filter = "PDF dosyaları (*.pdf)|*.pdf",
-            Multiselect = false,
+            Multiselect = true,
             CheckFileExists = true
         };
 
@@ -751,46 +751,69 @@ public partial class MainWindow : Window
 
         try
         {
+            CatalogGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+            CatalogGrid.CommitEdit(DataGridEditingUnit.Row, true);
+
             var importer = new PdfCatalogImportService();
-            var extracted = importer.ReadMaterials(dialog.FileName);
+            var extracted = new List<Material>();
+            var unreadable = new List<string>();
+            foreach (var file in dialog.FileNames)
+            {
+                var items = importer.ReadMaterials(file);
+                if (items.Count == 0)
+                    unreadable.Add(Path.GetFileName(file));
+                extracted.AddRange(items);
+            }
 
             if (extracted.Count == 0)
             {
-                MessageBox.Show(
+                MessageBox.Show(this,
                     "PDF içinde okunabilir malzeme satırı bulunamadı. PDF taranmış görüntü olabilir veya tablo biçimi desteklenmiyor. Metin seçilebilen bir PDF ile tekrar deneyin.",
                     "PDF okunamadı", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            var added = 0;
-            var updated = 0;
-
+            int added = 0, updated = 0, same = 0;
             foreach (var incoming in extracted)
             {
-                // A model code is the stable key. If the PDF has no model/product
-                // code, add it as a separate entry rather than guessing a match.
-                var existing = string.IsNullOrWhiteSpace(incoming.Model)
-                    ? null
-                    : _materials.FirstOrDefault(m =>
-                        !string.IsNullOrWhiteSpace(m.Model) &&
-                        string.Equals(NormalizeModel(m.Model), NormalizeModel(incoming.Model),
-                            StringComparison.OrdinalIgnoreCase));
+                // Aynı markanın farklı yazılışı (SCHNEİDER / Schneider) tek markada toplansın
+                var knownBrand = _materials.Select(m => m.Brand)
+                    .FirstOrDefault(b => !string.IsNullOrWhiteSpace(b) && SameCatalogText(b, incoming.Brand));
+                if (knownBrand is not null)
+                    incoming.Brand = knownBrand;
 
-                if (existing is not null)
-                {
-                    existing.Category = incoming.Category;
-                    existing.Brand = incoming.Brand;
-                    existing.Model = incoming.Model;
-                    existing.Specifications = incoming.Specifications;
-                    existing.Description = incoming.Description;
-                    existing.Unit = incoming.Unit;
-                    updated++;
-                }
-                else
+                // Ürün kodu varsa koda göre, yoksa marka + açıklamaya göre eşleştir
+                var existing = !string.IsNullOrWhiteSpace(incoming.Model)
+                    ? _materials.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.Model) &&
+                        string.Equals(NormalizeModel(m.Model), NormalizeModel(incoming.Model), StringComparison.OrdinalIgnoreCase))
+                    : _materials.FirstOrDefault(m => string.IsNullOrWhiteSpace(m.Model) &&
+                        SameCatalogText(m.Brand, incoming.Brand) &&
+                        (SameCatalogText(m.Specifications, incoming.Specifications) ||
+                         SameCatalogText(m.Description, incoming.Specifications)));
+
+                if (existing is null)
                 {
                     _materials.Add(incoming);
                     added++;
+                    continue;
                 }
+
+                // Mevcut kategori ve elle yazılmış açıklama korunur; boş alanlar PDF'ten doldurulur
+                var changed = false;
+                if (!string.IsNullOrWhiteSpace(incoming.Brand) && existing.Brand != incoming.Brand) { existing.Brand = incoming.Brand; changed = true; }
+                // Açıklama yalnızca daha ayrıntılıysa değişir (ör. "YAY BASKILI GRİ KLEMENS" → "2.5mm YAY BASKILI GRİ KLEMENS");
+                // böylece iki PDF'teki farklı yazımlar her içe aktarmada birbirini ezip durmaz.
+                if (!string.IsNullOrWhiteSpace(incoming.Specifications) &&
+                    (string.IsNullOrWhiteSpace(existing.Specifications) ||
+                     (!SameCatalogText(existing.Specifications, incoming.Specifications) &&
+                      NormalizeHeader(incoming.Specifications).Contains(NormalizeHeader(existing.Specifications), StringComparison.Ordinal))))
+                {
+                    existing.Specifications = incoming.Specifications;
+                    changed = true;
+                }
+                if (string.IsNullOrWhiteSpace(existing.Category)) { existing.Category = incoming.Category; changed = true; }
+                if (string.IsNullOrWhiteSpace(existing.Unit)) { existing.Unit = incoming.Unit; changed = true; }
+                if (changed) updated++; else same++;
             }
 
             _catalogDirty = true;
@@ -801,15 +824,16 @@ public partial class MainWindow : Window
             CatalogCountText.Text = _materials.Count.ToString();
             RefreshCatalogSelectors();
 
-            MessageBox.Show(
-                $"PDF okundu: {Path.GetFileName(dialog.FileName)}\n\n" +
-                $"Yeni ürün: {added}\nMevcut modeli güncellenen: {updated}\n" +
-                $"Katalogdaki toplam ürün: {_materials.Count}",
-                "PDF içe aktarma tamamlandı", MessageBoxButton.OK, MessageBoxImage.Information);
+            var message = $"Okunan PDF: {dialog.FileNames.Length}  ·  okunan satır: {extracted.Count}\n\n" +
+                $"Yeni ürün: {added}\nGüncellenen: {updated}\nZaten katalogda (değişiklik yok): {same}\n" +
+                $"Katalogdaki toplam ürün: {_materials.Count}";
+            if (unreadable.Count > 0)
+                message += "\n\nOkunamayan: " + string.Join(", ", unreadable);
+            MessageBox.Show(this, message, "PDF içe aktarma tamamlandı", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("PDF içe aktarılırken hata oluştu:\n" + ex.Message,
+            MessageBox.Show(this, "PDF içe aktarılırken hata oluştu:\n" + ex.Message,
                 "PDF içe aktarma hatası", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
