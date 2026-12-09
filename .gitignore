@@ -364,3 +364,4 @@ FodyWeavers.xsd
 # Velopack paketleme çıktısı
 Releases/
 release-notes.md
+logs/
