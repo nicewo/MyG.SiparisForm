@@ -474,10 +474,18 @@ public partial class MainWindow : Window
             return;
         }
 
+        AddToList(material, quantity);
+        QuantityTextBox.Text = "1";
+    }
+
+    /// <summary>Listeye kalem ekler; aynı ürün zaten listedeyse miktarı artırır.</summary>
+    private void AddToList(Material material, decimal quantity)
+    {
         var existing = _items.FirstOrDefault(i =>
-            i.Category == material.Category &&
-            i.Brand == material.Brand &&
-            i.Model == material.Model);
+            SameCatalogText(i.Brand, material.Brand) &&
+            SameCatalogText(i.Model, material.Model) &&
+            // Ürün kodu olmayan kalemler (kablo vb.) açıklamasıyla ayırt edilir
+            (!string.IsNullOrWhiteSpace(material.Model) || SameCatalogText(i.Specifications, material.Specifications)));
 
         if (existing is not null)
             existing.Quantity += quantity;
@@ -493,9 +501,187 @@ public partial class MainWindow : Window
             });
 
         RequestGrid.Items.Refresh();
-        QuantityTextBox.Text = "1";
         UpdateCount();
         SaveCurrentListSilently();
+    }
+
+    // ================= Elle yeni ürün =================
+
+    private static readonly string[] DefaultUnits = ["Adet", "Metre", "Takım", "Set", "Paket", "Kg", "Rulo", "Top"];
+
+    private void ToggleManualEntry_Click(object sender, RoutedEventArgs e)
+    {
+        var show = ManualEntryPanel.Visibility != Visibility.Visible;
+        ManualEntryPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ManualToggleButton.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        if (!show)
+            return;
+
+        static List<string> Distinct(IEnumerable<string> values) => values
+            .Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim())
+            .GroupBy(v => v, StringComparer.CurrentCultureIgnoreCase).Select(g => g.First())
+            .OrderBy(v => v, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        ManualCategoryCombo.ItemsSource = Distinct(_materials.Select(m => m.Category));
+        ManualBrandCombo.ItemsSource = Distinct(_materials.Select(m => m.Brand));
+        ManualUnitCombo.ItemsSource = DefaultUnits
+            .Concat(Distinct(_materials.Select(m => m.Unit)).Where(u => !DefaultUnits.Contains(u, StringComparer.CurrentCultureIgnoreCase)))
+            .ToList();
+
+        // Üstte kategori/marka seçiliyse hazır gelsin
+        if (CategoryCombo.SelectedItem is string category && string.IsNullOrWhiteSpace(ManualCategoryCombo.Text))
+            ManualCategoryCombo.Text = category;
+        if (BrandCombo.SelectedItem is string brand && string.IsNullOrWhiteSpace(ManualBrandCombo.Text))
+            ManualBrandCombo.Text = brand;
+        if (string.IsNullOrWhiteSpace(ManualUnitCombo.Text))
+            ManualUnitCombo.Text = "Adet";
+
+        Dispatcher.BeginInvoke(() => (string.IsNullOrWhiteSpace(ManualBrandCombo.Text) ? (Control)ManualBrandCombo : ManualModelBox).Focus(),
+            DispatcherPriority.Input);
+    }
+
+    private void AddManualItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_currentListPath))
+        {
+            MessageBox.Show(this, "Önce yeni bir liste oluşturun veya kayıtlı bir listeyi açın.", "Liste seçilmedi");
+            return;
+        }
+
+        var category = ManualCategoryCombo.Text.Trim();
+        var brand = ManualBrandCombo.Text.Trim();
+        var model = ManualModelBox.Text.Trim();
+        var spec = ManualSpecBox.Text.Trim();
+        var unit = string.IsNullOrWhiteSpace(ManualUnitCombo.Text) ? "Adet" : ManualUnitCombo.Text.Trim();
+
+        if (model.Length == 0 && spec.Length == 0)
+        {
+            MessageBox.Show(this, "Ürün kodu ya da açıklamadan en az birini yazın.", "Eksik bilgi");
+            ManualModelBox.Focus();
+            return;
+        }
+
+        if (!decimal.TryParse(ManualQuantityBox.Text, out var quantity) || quantity <= 0)
+        {
+            MessageBox.Show(this, "Miktar sıfırdan büyük bir sayı olmalı.", "Miktar");
+            ManualQuantityBox.Focus();
+            return;
+        }
+
+        // Aynı markanın farklı yazımı katalogdakiyle birleşsin
+        var knownBrand = _materials.Select(m => m.Brand)
+            .FirstOrDefault(b => !string.IsNullOrWhiteSpace(b) && SameCatalogText(b, brand));
+        if (knownBrand is not null)
+            brand = knownBrand;
+        var knownCategory = _materials.Select(m => m.Category)
+            .FirstOrDefault(c => !string.IsNullOrWhiteSpace(c) && SameCatalogText(c, category));
+        if (knownCategory is not null)
+            category = knownCategory;
+
+        var material = new Material
+        {
+            Category = category.Length == 0 ? "Diğer" : category,
+            Brand = brand,
+            Model = model,
+            Specifications = spec,
+            Description = "",
+            Unit = unit
+        };
+
+        var note = "";
+        if (ManualAddToCatalogCheck.IsChecked == true)
+        {
+            var existing = model.Length > 0
+                ? _materials.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.Model) &&
+                    string.Equals(NormalizeModel(m.Model), NormalizeModel(model), StringComparison.OrdinalIgnoreCase))
+                : _materials.FirstOrDefault(m => string.IsNullOrWhiteSpace(m.Model) &&
+                    SameCatalogText(m.Brand, brand) && SameCatalogText(m.Specifications, spec));
+
+            if (existing is not null)
+            {
+                material = existing; // katalogdaki kayıt kullanılır, kopyası eklenmez
+                note = " (zaten katalogdaydı)";
+            }
+            else
+            {
+                try
+                {
+                    CatalogGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+                    CatalogGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                    _materials.Add(material);
+                    _catalogDirty = true;
+                    if (SaveCatalogChecked())
+                    {
+                        note = " ve kataloğa eklendi";
+                        // SaveCatalogChecked "Hayır" ile kataloğu yeniden yüklediyse ürün oraya girmemiştir
+                        CatalogGrid.ItemsSource = null;
+                        CatalogGrid.ItemsSource = _materials;
+                        CatalogCountText.Text = _materials.Count.ToString();
+                    }
+                    else
+                    {
+                        _materials.Remove(material);
+                        note = " (kataloğa eklenmedi)";
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _materials.Remove(material);
+                    note = " (kataloğa eklenemedi: " + ex.Message + ")";
+                }
+
+                ManualCategoryCombo.ItemsSource = _materials.Select(m => m.Category).Where(v => !string.IsNullOrWhiteSpace(v))
+                    .Distinct().OrderBy(v => v).ToList();
+                ManualBrandCombo.ItemsSource = _materials.Select(m => m.Brand).Where(v => !string.IsNullOrWhiteSpace(v))
+                    .Distinct().OrderBy(v => v).ToList();
+                RefreshCatalogSelectorsKeepingSelection();
+            }
+        }
+
+        try
+        {
+            AddToList(material, quantity);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Liste kaydedilemedi:\n" + ex.Message, "Kayıt hatası");
+            return;
+        }
+
+        StatusText.Text = $"Listeye eklendi{note}: {$"{material.Brand} {material.Model} {material.Specifications}".Trim()} × {quantity:0.##} {material.Unit}";
+
+        // Arka arkaya giriş için kategori, marka ve birim kalsın; diğerleri temizlensin
+        ManualModelBox.Text = "";
+        ManualSpecBox.Text = "";
+        ManualQuantityBox.Text = "1";
+        ManualCategoryCombo.Text = material.Category;
+        ManualBrandCombo.Text = material.Brand;
+        ManualUnitCombo.Text = material.Unit;
+        ManualModelBox.Focus();
+    }
+
+    /// <summary>Elle girişte Enter = Listeye ekle (açık açılır liste varsa önce seçim yapılır).</summary>
+    private void ManualEntryPanel_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+            return;
+        if (ManualCategoryCombo.IsDropDownOpen || ManualBrandCombo.IsDropDownOpen || ManualUnitCombo.IsDropDownOpen)
+            return;
+        e.Handled = true;
+        AddManualItem_Click(sender, e);
+    }
+
+    /// <summary>Kategori listesini yeniler ama kullanıcının üstte yaptığı seçimi korur.</summary>
+    private void RefreshCatalogSelectorsKeepingSelection()
+    {
+        var category = CategoryCombo.SelectedItem as string;
+        var brand = BrandCombo.SelectedItem as string;
+        RefreshCatalogSelectors();
+        if (category is null)
+            return;
+        CategoryCombo.SelectedItem = category;
+        if (brand is not null)
+            BrandCombo.SelectedItem = brand;
     }
 
     private void RemoveItem_Click(object sender, RoutedEventArgs e)

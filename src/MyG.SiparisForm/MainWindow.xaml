@@ -920,6 +920,93 @@
                                     Margin="0,12,0,0"
                                     Foreground="{StaticResource TextSecondary}"
                                     Text="Ürün seçildiğinde teknik açıklama burada görünür." />
+
+                                <!--  Katalogda olmayan ürünü elle girme  -->
+                                <Button
+                                    x:Name="ManualToggleButton"
+                                    Margin="0,14,0,0"
+                                    Padding="14,8"
+                                    HorizontalAlignment="Left"
+                                    Click="ToggleManualEntry_Click"
+                                    Content="＋ Yeni ürün (elle gir)"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    ToolTip="Katalogda olmayan bir ürünü elle yazıp listeye (ve kataloğa) ekle" />
+                                <Border
+                                    x:Name="ManualEntryPanel"
+                                    Margin="0,12,0,0"
+                                    Padding="16"
+                                    Background="#0F1A2C"
+                                    BorderBrush="#33445F"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    PreviewKeyDown="ManualEntryPanel_PreviewKeyDown"
+                                    Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock FontSize="14" FontWeight="SemiBold" Text="Yeni ürün" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.1*" />
+                                                <ColumnDefinition Width="1.1*" />
+                                                <ColumnDefinition Width="1.3*" />
+                                                <ColumnDefinition Width="0.7*" />
+                                                <ColumnDefinition Width="0.55*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <StackPanel Margin="0,0,10,0">
+                                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Kategori" />
+                                                <ComboBox x:Name="ManualCategoryCombo" Height="36" Style="{StaticResource EditableComboStyle}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Marka" />
+                                                <ComboBox x:Name="ManualBrandCombo" Height="36" Style="{StaticResource EditableComboStyle}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Ürün kodu / model" />
+                                                <TextBox x:Name="ManualModelBox" Style="{StaticResource FieldTextBoxStyle}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="3" Margin="0,0,10,0">
+                                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Birim" />
+                                                <ComboBox x:Name="ManualUnitCombo" Height="36" Style="{StaticResource EditableComboStyle}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="4">
+                                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Miktar" />
+                                                <TextBox x:Name="ManualQuantityBox" Style="{StaticResource FieldTextBoxStyle}" Text="1" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1" Grid.ColumnSpan="5">
+                                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Açıklama (formda AÇIKLAMA sütununa yazılır)" />
+                                                <TextBox x:Name="ManualSpecBox" Style="{StaticResource FieldTextBoxStyle}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid Margin="0,14,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox
+                                                x:Name="ManualAddToCatalogCheck"
+                                                VerticalAlignment="Center"
+                                                Content="Kataloğa da ekle"
+                                                Foreground="#D5E2F2"
+                                                IsChecked="True" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                <Button
+                                                    Margin="0,0,8,0"
+                                                    Padding="14,8"
+                                                    Click="ToggleManualEntry_Click"
+                                                    Content="Kapat"
+                                                    Style="{StaticResource SecondaryButtonStyle}" />
+                                                <Button
+                                                    Padding="16,8"
+                                                    Click="AddManualItem_Click"
+                                                    Content="＋ Listeye ekle"
+                                                    Style="{StaticResource PrimaryButtonStyle}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
                         <Border Padding="22" Style="{StaticResource PanelStyle}">
@@ -933,7 +1020,7 @@
                                         <TextBlock
                                             FontSize="16"
                                             FontWeight="SemiBold"
-                                            Text="liste listesi" />
+                                            Text="Liste kalemleri" />
                                         <TextBlock
                                             x:Name="RequestCountText"
                                             Margin="0,5,0,0"
