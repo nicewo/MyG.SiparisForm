@@ -422,30 +422,42 @@ public partial class MainWindow : Window
     private void PreviousNav_Click(object sender, RoutedEventArgs e) => ShowPage("previous");
     private void CatalogNav_Click(object sender, RoutedEventArgs e) => ShowPage("catalog");
 
+    /// <summary>Kategori/marka seçicilerinde filtresiz seçenek.</summary>
+    private const string AllLabel = "Tümü";
+
+    private static bool IsAll(string? value) => value is null || value == AllLabel;
+
     private void CategoryCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ProductCombo is null || CategoryCombo.SelectedItem is not string category)
             return;
 
-        var categoryMaterials = _materials.Where(m => m.Category == category).ToList();
-        BrandCombo.ItemsSource = categoryMaterials.Select(m => m.Brand).Where(v => !string.IsNullOrWhiteSpace(v)).Distinct().OrderBy(v => v).ToList();
-        BrandCombo.SelectedIndex = -1;
-        ProductCombo.ItemsSource = null;
-        ProductDescriptionText.Text = "Marka ve model seçin.";
+        var brands = _materials
+            .Where(m => IsAll(category) || m.Category == category)
+            .Select(m => m.Brand).Where(v => !string.IsNullOrWhiteSpace(v))
+            .Distinct().OrderBy(v => v, StringComparer.CurrentCultureIgnoreCase).ToList();
+        brands.Insert(0, AllLabel);
+        BrandCombo.ItemsSource = brands;
+        BrandCombo.SelectedIndex = 0; // Tümü → ürünler hemen listelenir
     }
 
     private void BrandCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ProductCombo is null || CategoryCombo.SelectedItem is not string category ||
-            BrandCombo.SelectedItem is not string brand)
+        if (ProductCombo is null || BrandCombo.SelectedItem is not string brand)
             return;
 
-        ProductCombo.ItemsSource = _materials
-            .Where(m => m.Category == category && m.Brand == brand)
-            .OrderBy(m => m.Model)
+        var category = CategoryCombo.SelectedItem as string;
+        var products = _materials
+            .Where(m => (IsAll(category) || m.Category == category) && (IsAll(brand) || m.Brand == brand))
+            .OrderBy(m => m.Brand, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(m => m.Model, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(m => m.Specifications, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+        ProductCombo.ItemsSource = products;
         ProductCombo.SelectedIndex = -1;
-        ProductDescriptionText.Text = "Model seçildiğinde açıklama ve birim burada görünür.";
+        ProductDescriptionText.Text = products.Count == 0
+            ? "Bu seçimde ürün yok."
+            : $"{products.Count} ürün. Model seçildiğinde açıklama ve birim burada görünür.";
     }
 
     private void ProductCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -529,9 +541,9 @@ public partial class MainWindow : Window
             .ToList();
 
         // Üstte kategori/marka seçiliyse hazır gelsin
-        if (CategoryCombo.SelectedItem is string category && string.IsNullOrWhiteSpace(ManualCategoryCombo.Text))
+        if (CategoryCombo.SelectedItem is string category && !IsAll(category) && string.IsNullOrWhiteSpace(ManualCategoryCombo.Text))
             ManualCategoryCombo.Text = category;
-        if (BrandCombo.SelectedItem is string brand && string.IsNullOrWhiteSpace(ManualBrandCombo.Text))
+        if (BrandCombo.SelectedItem is string brand && !IsAll(brand) && string.IsNullOrWhiteSpace(ManualBrandCombo.Text))
             ManualBrandCombo.Text = brand;
         if (string.IsNullOrWhiteSpace(ManualUnitCombo.Text))
             ManualUnitCombo.Text = "Adet";
@@ -1301,12 +1313,12 @@ public partial class MainWindow : Window
 
     private void RefreshCatalogSelectors()
     {
-        CategoryCombo.ItemsSource = _materials.Select(m => m.Category)
+        var categories = _materials.Select(m => m.Category)
             .Where(v => !string.IsNullOrWhiteSpace(v))
-            .Distinct().OrderBy(v => v).ToList();
-        BrandCombo.ItemsSource = null;
-        ProductCombo.ItemsSource = null;
-        ProductDescriptionText.Text = "Marka ve model seçin.";
+            .Distinct().OrderBy(v => v, StringComparer.CurrentCultureIgnoreCase).ToList();
+        categories.Insert(0, AllLabel);
+        CategoryCombo.ItemsSource = categories;
+        CategoryCombo.SelectedIndex = 0; // Tümü / Tümü: bütün katalog listelenir
     }
 
     private string? ChooseCurrentListPath()

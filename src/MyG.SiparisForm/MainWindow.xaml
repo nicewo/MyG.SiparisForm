@@ -865,30 +865,17 @@
                                             Background="#17243A"
                                             BorderBrush="#33445F"
                                             Foreground="#F1F5F9"
-                                            SelectionChanged="ProductCombo_SelectionChanged">
+                                            IsTextSearchEnabled="True"
+                                            SelectionChanged="ProductCombo_SelectionChanged"
+                                            TextSearch.TextPath="DisplayName">
                                             <ComboBox.ItemTemplate>
                                                 <DataTemplate>
-                                                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                                                        <TextBlock
-                                                            VerticalAlignment="Center"
-                                                            Foreground="#F1F5F9"
-                                                            Text="{Binding Model}" />
-                                                        <TextBlock
-                                                            VerticalAlignment="Center"
-                                                            FontSize="10"
-                                                            Foreground="#94A3B8"
-                                                            Text=" (" />
-                                                        <TextBlock
-                                                            VerticalAlignment="Center"
-                                                            FontSize="10"
-                                                            Foreground="#94A3B8"
-                                                            Text="{Binding Specifications}" />
-                                                        <TextBlock
-                                                            VerticalAlignment="Center"
-                                                            FontSize="10"
-                                                            Foreground="#94A3B8"
-                                                            Text=")" />
-                                                    </StackPanel>
+                                                    <!--  Marka · Model — açıklama  -->
+                                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                        <Run FontWeight="SemiBold" Foreground="#F07895" Text="{Binding Brand, Mode=OneWay}" />
+                                                        <Run Foreground="#F1F5F9" Text="{Binding Model, Mode=OneWay}" />
+                                                        <Run FontSize="11" Foreground="#94A3B8" Text="{Binding Specifications, Mode=OneWay}" />
+                                                    </TextBlock>
                                                 </DataTemplate>
                                             </ComboBox.ItemTemplate>
                                         </ComboBox>
