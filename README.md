@@ -27,6 +27,7 @@
 - Kategori → marka → model seçerek talep listesi hazırlama; her değişiklik Excel listesine anında kaydedilir.
 - Şirket formuna uygun Excel çıktısı; Microsoft Excel ile birebir sayfa düzeninde PDF.
 - **Seçilebilir form logosu** ve **form başlığı / firma bilgileri** (unvan, adres, vergi dairesi, vergi no, iletişim) — Ayarlar sayfasından.
+- **Projeden malzeme listesi (MYG Electrical)**: şema programında *Raporlar → Sipariş listesi* ile kaydedilen `.mygsip` dosyası tek tıkla listeye aktarılır. Ürün kodu katalogdaysa katalog kaydı kullanılır, olmayanlar kataloğa eklenebilir; kablolar metre olarak gelir, üretici/model bilgisi eksik cihazlar ayrıca uyarılır.
 - Katalog yönetimi: ekle, düzenle, çoklu sil; Excel'e aktar / Excel'den güncelle; PDF malzeme listesinden okuma.
 - Eski *DataMalzemeTalep* klasöründen tek tıkla veri aktarma (katalog, listeler, logo, firma bilgileri).
 - **Otomatik güncelleme**: açılışta GitHub Releases denetlenir, yeni sürüm arka planda iner; başlıktaki butonla ya da program kapanınca kurulur.

@@ -330,7 +330,12 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(name))
             return;
 
-        name = name.Trim();
+        CreateList(name.Trim());
+    }
+
+    /// <summary>Boş liste oluşturup açar; başarısızsa false.</summary>
+    private bool CreateList(string name)
+    {
         try
         {
             var path = _service.SaveRequest(new RequestDocument
@@ -350,11 +355,152 @@ public partial class MainWindow : Window
             UpdateCount();
             RefreshRequests();
             ShowPage("new");
+            return true;
         }
         catch (Exception ex)
         {
             MessageBox.Show(ex.Message, "Liste oluşturulamadı");
+            return false;
         }
+    }
+
+    // ================= MYG Electrical projesinden malzeme listesi =================
+
+    /// <summary>
+    /// MYG Electrical'ın "Raporlar → Sipariş listesi" dosyasını (.mygsip) listeye aktarır. Ürün kodu katalogdaysa
+    /// katalog kaydı (kategori, marka, birim) kullanılır; değilse dosyadaki bilgilerle eklenir ve sonda kataloğa
+    /// eklemek sorulur. Liste açık değilse proje adıyla yeni liste açılır.
+    /// </summary>
+    private void ImportProjectOrder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "MYG Electrical sipariş listesi",
+            Filter = $"MYG Electrical sipariş listesi (*{ProjectOrderImport.Extension})|*{ProjectOrderImport.Extension}|Tüm dosyalar (*.*)|*.*",
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        ProjectOrder order;
+        try
+        {
+            order = ProjectOrderImport.Read(dialog.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, ex.Message, "Sipariş listesi okunamadı", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (order.Items.Count == 0)
+        {
+            MessageBox.Show(this, "Dosyada malzeme yok.", "Projeden malzeme listesi");
+            return;
+        }
+
+        // Açık liste doluysa: üstüne mi eklensin, yeni liste mi?
+        if (!string.IsNullOrWhiteSpace(_currentListPath) && _items.Count > 0)
+        {
+            var answer = MessageBox.Show(this,
+                $"\"{order.ListName}\" projesinden {order.Items.Count} kalem gelecek.\n\n" +
+                $"Evet: açık listeye ({CurrentListTitle.Text}) ekle (aynı ürünlerin miktarı toplanır)\n" +
+                "Hayır: proje adıyla yeni liste aç\nİptal: vazgeç",
+                "Projeden malzeme listesi", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Cancel)
+                return;
+            if (answer == MessageBoxResult.No && !CreateList(UniqueListName(order.ListName)))
+                return;
+        }
+        else if (string.IsNullOrWhiteSpace(_currentListPath) && !CreateList(UniqueListName(order.ListName)))
+        {
+            return;
+        }
+
+        var fromCatalog = 0;
+        var newMaterials = new List<Material>();
+        var missing = new List<string>();
+        foreach (var item in order.Items)
+        {
+            var code = item.Code;
+            var material = code.Length > 0
+                ? _materials.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.Model) &&
+                    string.Equals(NormalizeModel(m.Model), NormalizeModel(code), StringComparison.OrdinalIgnoreCase))
+                : null;
+            if (material is not null)
+            {
+                fromCatalog++;
+            }
+            else
+            {
+                var knownBrand = _materials.Select(m => m.Brand)
+                    .FirstOrDefault(b => !string.IsNullOrWhiteSpace(b) && SameCatalogText(b, item.Brand));
+                var spec = item.IsMissingInfo
+                    ? $"{item.Description} (bilgi eksik: {string.Join(", ", item.References)})".Trim()
+                    : item.Description;
+                material = new Material
+                {
+                    Category = item.Category.Length == 0 ? "Diğer" : item.Category,
+                    Brand = knownBrand ?? item.Brand,
+                    Model = code,
+                    Specifications = spec,
+                    Unit = item.Unit,
+                };
+                if (item.IsMissingInfo)
+                    missing.AddRange(item.References);
+                else if (code.Length > 0 || item.Description.Length > 0)
+                    newMaterials.Add(material);
+            }
+            AddToList(material, item.Quantity, save: false);
+        }
+        SaveCurrentListSilently();
+
+        var note = "";
+        if (newMaterials.Count > 0)
+        {
+            var add = MessageBox.Show(this,
+                $"{newMaterials.Count} ürün katalogda yok:\n" +
+                string.Join("\n", newMaterials.Take(15).Select(m => $"  • {m.Brand} {m.Model} {m.Specifications}".TrimEnd())) +
+                (newMaterials.Count > 15 ? "\n  …" : "") +
+                "\n\nKataloğa eklensin mi? (Bir sonraki projede kendiliğinden eşleşir.)",
+                "Katalogda olmayan ürünler", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (add == MessageBoxResult.Yes)
+            {
+                _materials.AddRange(newMaterials);
+                _catalogDirty = true;
+                if (SaveCatalogChecked())
+                {
+                    note = $" {newMaterials.Count} ürün kataloğa eklendi.";
+                    CatalogGrid.ItemsSource = null;
+                    CatalogGrid.ItemsSource = _materials;
+                    CatalogCountText.Text = _materials.Count.ToString();
+                    RefreshCatalogSelectors();
+                }
+                else
+                {
+                    foreach (var m in newMaterials)
+                        _materials.Remove(m);
+                }
+            }
+        }
+        if (missing.Count > 0)
+        {
+            MessageBox.Show(this,
+                $"{missing.Count} cihazın projede üretici/model bilgisi yok, listeye \"Bilgisi eksik\" olarak eklendi:\n" +
+                string.Join(", ", missing.Take(40)) + (missing.Count > 40 ? " …" : "") +
+                "\n\nSiparişten önce ürün kodlarını tamamlayın.",
+                "Bilgisi eksik cihazlar", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        StatusText.Text = $"Projeden {order.Items.Count} kalem aktarıldı ({fromCatalog} katalogdan eşleşti).{note}";
+        ShowPage("new");
+    }
+
+    /// <summary>Aynı adlı liste varsa "(2)", "(3)" eklenir.</summary>
+    private string UniqueListName(string name)
+    {
+        var existing = _service.GetSavedRequestFiles().Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        var candidate = name;
+        for (var i = 2; existing.Contains(candidate); i++)
+            candidate = $"{name} ({i})";
+        return candidate;
     }
 
     private string? AskListName()
@@ -491,7 +637,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Listeye kalem ekler; aynı ürün zaten listedeyse miktarı artırır.</summary>
-    private void AddToList(Material material, decimal quantity)
+    private void AddToList(Material material, decimal quantity, bool save = true)
     {
         var existing = _items.FirstOrDefault(i =>
             SameCatalogText(i.Brand, material.Brand) &&
@@ -514,7 +660,8 @@ public partial class MainWindow : Window
 
         RequestGrid.Items.Refresh();
         UpdateCount();
-        SaveCurrentListSilently();
+        if (save)
+            SaveCurrentListSilently();
     }
 
     // ================= Elle yeni ürün =================
