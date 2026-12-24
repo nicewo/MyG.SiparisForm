@@ -53,20 +53,5 @@ Başka dosyaya dokunma.
 ## Verify
 `dotnet build MyG.SiparisForm.slnx -v q -nologo` ve (test projesi varsa) `dotnet test --solution MyG.SiparisForm.slnx --no-build`
 
-
-## BLOCKED (2026-12-24 21:19)
-- Proje SDK-style (`Sdk="Microsoft.NET.Sdk"`), bu yüzden `<Compile Include>` eklemek gerekmedi.
-**Doğrulama**
-- `dotnet build MyG.SiparisForm.slnx -v q -nologo` çalıştırılamadı. Komut iki sebeple engellendi:
-  1. Bash/PowerShell izin istemi bu komut için onay istedi. Oturum etkileşimsiz olduğu için onay verilemedi, ben de sandbox'ı atlatmadım.
-  2. `global.json` SDK `10.0.100` istiyor, kurulu olan yalnızca `11.0.101`. Build çalışsa bile bu uyumsuzluk hata verirdi. Repo dosyasını değiştirmedim, çünkü görev başka dosyaya dokunmamayı açıkça söylüyor.
-- Test projesi yok (`**/*Test*/*.csproj` bulunamadı), bu yüzden `dotnet test` adımı yapılmadı.
-**Kararlar**
-- README'ye satır eklenmedi. Görev "başka dosyaya dokunma" dediği için bu talimat ortak kuralın önüne geçti. `crash.log` bir tanı dosyası; kullanıcıya görünen bir özellik olarak eklemek istersen README'ye bir satır eklenebilir.
-**Sana kalan işler**
-- `global.json` içindeki SDK sürümünü (10.0.100 veya kurulu 11.0.101) sen karar ver, sonra build'i çalıştır.
-- Build'i çalıştırmak için onay ver ya da kendi terminalinde çalıştır.
-STATUS: BLOCKED
-Files changed: src/MyG.SiparisForm/Services/CrashLog.cs (yeni), src/MyG.SiparisForm/App.xaml.cs
-Build/Test: `dotnet build MyG.SiparisForm.slnx -v q -nologo` — çalıştırılamadı (izin istemi onaysız kaldı; global.json 10.0.100 istiyor, kurulu SDK 11.0.101). `dotnet test` — test projesi yok, atlandı.
-Remaining: Derleme doğrulaması yapılmadı. global.json SDK pin kararı ve build onayı gerekli. README satırı görevdeki "başka dosyaya dokunma" kuralı nedeniyle eklenmedi.
+## Not
+Önceki deneme yalnız SDK sürüm ayarı yüzünden derlenemedi; ayar düzeltildi. Kodun çoğu yazılmış olabilir: önce `git log -3 --stat` ve ilgili dosyalara bak, eksik kalanı tamamla, derle ve test et.
