@@ -20,3 +20,18 @@ Amaç: listedeki hangi malzemenin sipariş edildiği ve geldiği görünsün.
 
 ## Not
 Önceki deneme yalnız SDK sürüm ayarı yüzünden derlenemedi; ayar düzeltildi. Kodun çoğu yazılmış olabilir: önce `git log -3 --stat` ve ilgili dosyalara bak, eksik kalanı tamamla, derle ve test et.
+
+
+## Result (2026-12-24 21:34, sonnet)
+Local build: dotnet ok
+
+Sipariş takibi önceki denemede yazılmıştı. Eksik bir şey bulmadım, kod değiştirmedim. Build ve testler geçti.
+- **Servis:** `Services/OrderTrackingService.cs` var. Kaydet/oku, kayıttan önce diskten yeniden okuma, bozuk json, taşıma ve silme bu serviste.
+- **Arayüz:** Rozet durumu değiştiriyor, üstte özet ve "Yalnız eksikler" süzgeci var. README'ye satır eklenmiş.
+- **Testler:** `OrderTrackingServiceTests.cs` kaydet/oku, başka PC'nin değişikliğini ezmeme, bozuk json, özet ve taşıma/silme durumlarını kapsıyor.
+- **Liste taşıma/silme:** Uygulamada liste yeniden adlandırma ya da silme yok (`DataService`'te yalnız `SaveRequest` var). Bu yüzden `Move`/`Delete` serviste hazır ama çağıran yer yok. `GetSavedRequestFiles` hâlâ yalnız `.xlsx` listeliyor.
+- **Donanım ve deploy:** Gerekmedi.
+STATUS: SUCCESS
+Files changed: none (önceki commit'te tamamlanmıştı; bu turda değişiklik gerekmedi)
+Build/Test: `dotnet build MyG.SiparisForm.slnx -v q -nologo` → 0 uyarı, 0 hata; `dotnet test --solution MyG.SiparisForm.slnx --no-build` → 38/38 geçti
+Remaining: none
