@@ -20,3 +20,18 @@ max_turns: 40
 
 ## Not
 Önceki deneme yalnız SDK sürüm ayarı yüzünden derlenemedi; ayar düzeltildi. Kodun çoğu yazılmış olabilir: önce `git log -3 --stat` ve ilgili dosyalara bak, eksik kalanı tamamla, derle ve test et.
+
+
+## Result (2026-12-24 21:34, sonnet)
+Local build: dotnet ok
+
+PDF üretimi Excel'siz çalışıyor. Derleme temiz, 38 testin 38'i geçti. PDF'in gerçek bir yazıcıda görünüşünü ve Excel kuruluyken eski yolu elle denemedim (donanimda dogrulanmadi).
+- **Paket sürümü:** `PDFsharp-MigraDoc` 6.5.1 lisans hatası verdi (`The loaded license is not valid`). Bu yüzden 6.2.4'e sabitledim.
+- **Test notu:** PdfPig çıkarılan metinde kelime boşluklarını düzgün vermiyor. Testler metni boşluksuz karşılaştırıyor.
+- **Düzen:** `DataService.SaveRequest`'teki forma uydum. Sütun genişlikleri Excel'dekinin ölçeklenmiş hâli değil, benim seçtiğim değerler (toplam 19,5 cm).
+- **Yazı tipi:** Times New Roman Windows font klasöründen yükleniyor.
+- **Düğme:** Excel varsa eski yol, yoksa ya da Excel hata verirse yeni yazıcı çalışıyor.
+STATUS: SUCCESS
+Files changed: src/MyG.SiparisForm/Services/PdfFormWriter.cs (yeni), src/MyG.SiparisForm/MainWindow.xaml.cs, src/MyG.SiparisForm/MyG.SiparisForm.csproj, tests/MyG.SiparisForm.Tests/PdfFormWriterTests.cs (yeni), README.md
+Build/Test: `dotnet build MyG.SiparisForm.slnx -v q -nologo` başarılı (0 uyarı, 0 hata); `dotnet test --solution MyG.SiparisForm.slnx --no-build` 38/38 geçti
+Remaining: none

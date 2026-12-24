@@ -26,7 +26,7 @@
 - Başka bilgisayarda yapılan değişiklikler (katalog, açık liste, yeni listeler) otomatik yüklenir; aynı anda düzenlenen katalogda çakışma sorulur, sessizce ezilmez.
 - Kategori → marka → model seçerek talep listesi hazırlama; her değişiklik Excel listesine anında kaydedilir.
 - **Sipariş takibi**: her kalem İstendi / Sipariş edildi / Geldi durumuna alınabilir (rozete tıklayın); özet ve "Yalnız eksikler" süzgeci liste ekranında. Durumlar Excel'e değil, listenin yanındaki `<liste adı>.takip.json` dosyasına yazılır.
-- Şirket formuna uygun Excel çıktısı; Microsoft Excel ile birebir sayfa düzeninde PDF.
+- Şirket formuna uygun Excel çıktısı; Excel kurulu olmadan da çalışan PDF çıktısı (çok sayfada tablo başlığı tekrarlanır).
 - **Seçilebilir form logosu** ve **form başlığı / firma bilgileri** (unvan, adres, vergi dairesi, vergi no, iletişim) — Ayarlar sayfasından.
 - **Projeden malzeme listesi (MYG Electrical)**: şema programında *Raporlar → Sipariş listesi* ile kaydedilen `.mygsip` dosyası tek tıkla listeye aktarılır. Ürün kodu katalogdaysa katalog kaydı kullanılır, olmayanlar kataloğa eklenebilir; kablolar metre olarak gelir, üretici/model bilgisi eksik cihazlar ayrıca uyarılır.
 - Katalog yönetimi: ekle, düzenle, çoklu sil; Excel'e aktar / Excel'den güncelle; PDF malzeme listesinden okuma.
@@ -40,7 +40,7 @@
 3. Eski programdan geçiyorsanız aynı ekranda eski programın klasörünü (içinde `catalog.xml` ve `Listeler` olan) seçin; veriler kopyalanır.
 4. Diğer bilgisayarlarda kurup **aynı bulut klasörünü** seçin.
 
-> PDF çıktısı için bilgisayarda Microsoft Excel kurulu olmalıdır.
+> PDF çıktısı için Excel gerekmez: Excel kuruluysa onunla, değilse uygulamanın kendi PDF yazıcısıyla üretilir.
 
 ## Ortak klasör düzeni
 

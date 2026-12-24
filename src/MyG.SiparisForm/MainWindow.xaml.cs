@@ -1594,37 +1594,63 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true)
             return;
 
+        try
+        {
+            // Excel kuruluysa bugünkü yol (Excel'in kendi PDF çıktısı); yoksa ya da hata verirse yerleşik yazıcı.
+            var viaExcel = TryExportPdfWithExcel(sourcePath, dialog.FileName);
+            if (!viaExcel)
+            {
+                var request = new RequestDocument
+                {
+                    Name = Path.GetFileNameWithoutExtension(sourcePath),
+                    CreatedAt = _service.ReadRequestDate(sourcePath) ?? File.GetLastWriteTime(sourcePath)
+                };
+                foreach (var item in _service.LoadRequest(sourcePath))
+                    request.Items.Add(item);
+                PdfFormWriter.Write(dialog.FileName, request, _service.LoadCompany(), _service.LogoPath);
+            }
+
+            StatusText.Text = "PDF oluşturuldu: " + dialog.FileName;
+            MessageBox.Show(this, $"PDF oluşturuldu:\n{dialog.FileName}", "PDF Çıkar");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "PDF oluşturulamadı:\n" + ex.Message, "PDF Çıkar");
+        }
+    }
+
+    /// <summary>Excel varsa PDF'i onunla üretir. Excel yoksa ya da hata verirse false döner.</summary>
+    private static bool TryExportPdfWithExcel(string sourcePath, string pdfPath)
+    {
         object? excelApp = null;
         object? workbooks = null;
         object? workbook = null;
         try
         {
-            // Use Microsoft Excel's own PDF export so pagination and print layout
-            // match opening the workbook and choosing Print / Save as PDF.
             var excelType = Type.GetTypeFromProgID("Excel.Application");
             if (excelType is null)
-                throw new InvalidOperationException("Microsoft Excel bulunamadı. PDF dışa aktarma için bilgisayarda Excel kurulu olmalı.");
+                return false;
 
-            excelApp = Activator.CreateInstance(excelType)
-                ?? throw new InvalidOperationException("Excel başlatılamadı.");
+            excelApp = Activator.CreateInstance(excelType);
+            if (excelApp is null)
+                return false;
             excelApp.GetType().InvokeMember("Visible", System.Reflection.BindingFlags.SetProperty, null, excelApp, new object[] { false });
             excelApp.GetType().InvokeMember("DisplayAlerts", System.Reflection.BindingFlags.SetProperty, null, excelApp, new object[] { false });
 
             workbooks = excelApp.GetType().InvokeMember("Workbooks", System.Reflection.BindingFlags.GetProperty, null, excelApp, null);
             workbook = workbooks!.GetType().InvokeMember("Open", System.Reflection.BindingFlags.InvokeMethod, null, workbooks, new object[] { sourcePath });
             workbook!.GetType().InvokeMember("ExportAsFixedFormat", System.Reflection.BindingFlags.InvokeMethod, null, workbook,
-                new object[] { 0, dialog.FileName });
+                new object[] { 0, pdfPath });
 
             workbook.GetType().InvokeMember("Close", System.Reflection.BindingFlags.InvokeMethod, null, workbook, new object[] { false });
             excelApp.GetType().InvokeMember("Quit", System.Reflection.BindingFlags.InvokeMethod, null, excelApp, null);
-            StatusText.Text = "PDF oluşturuldu: " + dialog.FileName;
-            MessageBox.Show(this, $"PDF oluşturuldu:\n{dialog.FileName}", "PDF Çıkar");
+            return true;
         }
-        catch (Exception ex)
+        catch
         {
             try { workbook?.GetType().InvokeMember("Close", System.Reflection.BindingFlags.InvokeMethod, null, workbook, new object[] { false }); } catch { }
             try { excelApp?.GetType().InvokeMember("Quit", System.Reflection.BindingFlags.InvokeMethod, null, excelApp, null); } catch { }
-            MessageBox.Show(this, "PDF oluşturulamadı:\n" + ex.Message, "PDF Çıkar");
+            return false;
         }
         finally
         {
