@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<RequestItem> _items = [];
     private List<Material> _materials = [];
     private string? _currentListPath;
+    private Dictionary<string, TrackingEntry> _tracking = [];
     private DateTime _currentListCreatedAt = DateTime.Now;
 
     // Ortak (bulut) klasör eşitlemesi: başka bilgisayarın yaptığı değişiklikleri fark etmek için
@@ -36,6 +37,8 @@ public partial class MainWindow : Window
         _settings = settings;
         _service = new DataService(settings.DataFolder!);
         RequestGrid.ItemsSource = _items;
+        CollectionViewSource.GetDefaultView(_items).Filter = o =>
+            OnlyMissingCheck?.IsChecked != true || o is not RequestItem { Status: OrderStatus.Arrived };
         CatalogGrid.AddHandler(Mouse.PreviewMouseWheelEvent,
             new MouseWheelEventHandler(CatalogGrid_PreviewMouseWheel), true);
 
@@ -149,6 +152,8 @@ public partial class MainWindow : Window
             }
 
             RefreshRequests();
+            if (!string.IsNullOrWhiteSpace(_currentListPath))
+                LoadTracking();
         }
         catch
         {
@@ -843,6 +848,59 @@ public partial class MainWindow : Window
             BrandCombo.SelectedItem = brand;
     }
 
+    private void LoadTracking()
+    {
+        if (string.IsNullOrWhiteSpace(_currentListPath))
+        {
+            TrackingSummaryText.Text = "";
+            return;
+        }
+
+        _tracking = OrderTrackingService.Load(_currentListPath);
+        OrderTrackingService.Apply(_items, _tracking);
+        UpdateTrackingSummary();
+    }
+
+    private void UpdateTrackingSummary()
+    {
+        TrackingSummaryText.Text = _items.Count == 0 || string.IsNullOrWhiteSpace(_currentListPath)
+            ? ""
+            : OrderTrackingService.Summarize(_items, _tracking).ToString();
+        CollectionViewSource.GetDefaultView(_items).Refresh();
+    }
+
+    private void OnlyMissing_Changed(object sender, RoutedEventArgs e) =>
+        CollectionViewSource.GetDefaultView(_items).Refresh();
+
+    private void StatusBadge_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: RequestItem item } || string.IsNullOrWhiteSpace(_currentListPath))
+            return;
+
+        try
+        {
+            var key = OrderTrackingService.KeyOf(item);
+            var old = OrderTrackingService.Load(_currentListPath).GetValueOrDefault(key) ?? new TrackingEntry();
+            var next = (OrderStatus)(((int)item.Status + 1) % 3);
+            var entry = new TrackingEntry
+            {
+                Status = next,
+                Date = next == OrderStatus.Requested ? null : DateTime.Today,
+                ReceivedQuantity = next == OrderStatus.Arrived ? item.Quantity : null,
+                Note = old.Note
+            };
+            // Dosya diskten yeniden okunur; yalnız bu kalem değişir.
+            _tracking = OrderTrackingService.Update(_currentListPath, [new(key, entry)]);
+            OrderTrackingService.Apply(_items, _tracking);
+            UpdateTrackingSummary();
+            RequestGrid.Items.Refresh();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Takip kaydı hatası");
+        }
+    }
+
     private void RemoveItem_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: RequestItem item })
@@ -889,6 +947,7 @@ public partial class MainWindow : Window
 
         StatusText.Text = "Değişiklikler Excel listesine kaydedildi.";
         RefreshRequests();
+        LoadTracking();
     }
 
     private void UpdateCount()
@@ -962,6 +1021,7 @@ public partial class MainWindow : Window
             CurrentListTitle.Text = request.Name;
             StatusText.Text = "Açıldı: " + request.Name;
             UpdateCount();
+            LoadTracking();
             ShowPage("new");
         }
         catch (Exception ex)
@@ -1804,7 +1864,9 @@ public partial class MainWindow : Window
         _items.Clear();
         RequestNameTextBox.Text = "";
         CurrentListTitle.Text = "Liste düzenleme";
+        _tracking = [];
         UpdateCount();
+        UpdateTrackingSummary();
     }
 
     // ================= Güncelleme =================

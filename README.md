@@ -25,6 +25,7 @@
 - **Ortak veri klasörü**: katalog, listeler, form logosu ve firma bilgileri seçtiğiniz klasörde durur. OneDrive / Google Drive / Dropbox gibi bir bulut klasörü seçilirse tüm bilgisayarlar aynı kataloğu kullanır.
 - Başka bilgisayarda yapılan değişiklikler (katalog, açık liste, yeni listeler) otomatik yüklenir; aynı anda düzenlenen katalogda çakışma sorulur, sessizce ezilmez.
 - Kategori → marka → model seçerek talep listesi hazırlama; her değişiklik Excel listesine anında kaydedilir.
+- **Sipariş takibi**: her kalem İstendi / Sipariş edildi / Geldi durumuna alınabilir (rozete tıklayın); özet ve "Yalnız eksikler" süzgeci liste ekranında. Durumlar Excel'e değil, listenin yanındaki `<liste adı>.takip.json` dosyasına yazılır.
 - Şirket formuna uygun Excel çıktısı; Microsoft Excel ile birebir sayfa düzeninde PDF.
 - **Seçilebilir form logosu** ve **form başlığı / firma bilgileri** (unvan, adres, vergi dairesi, vergi no, iletişim) — Ayarlar sayfasından.
 - **Projeden malzeme listesi (MYG Electrical)**: şema programında *Raporlar → Sipariş listesi* ile kaydedilen `.mygsip` dosyası tek tıkla listeye aktarılır. Ürün kodu katalogdaysa katalog kaydı kullanılır, olmayanlar kataloğa eklenebilir; kablolar metre olarak gelir, üretici/model bilgisi eksik cihazlar ayrıca uyarılır.

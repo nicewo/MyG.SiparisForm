@@ -229,7 +229,7 @@ public sealed class DataService
     }
 
     /// <summary>Önce geçici dosyaya yazar, sonra hedefin yerine taşır.</summary>
-    private static void WriteAtomic(string path, Action<string> write)
+    internal static void WriteAtomic(string path, Action<string> write)
     {
         var temp = path + ".tmp";
         try
