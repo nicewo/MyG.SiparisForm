@@ -55,3 +55,18 @@ Başka dosyaya dokunma.
 
 ## Not
 Önceki deneme yalnız SDK sürüm ayarı yüzünden derlenemedi; ayar düzeltildi. Kodun çoğu yazılmış olabilir: önce `git log -3 --stat` ve ilgili dosyalara bak, eksik kalanı tamamla, derle ve test et.
+
+
+## Result (2026-12-24 21:31, haiku)
+Local build: dotnet ok
+
+Görev zaten büyük ölçüde uygulanmış durumdaydı, ben bir değişiklik yapmadım.
+- `src/MyG.SiparisForm/Services/CrashLog.cs` içeriği görevdeki kodla birebir aynı.
+- `src/MyG.SiparisForm/App.xaml.cs` içinde `OnStartup`, `base.OnStartup(e);` satırının hemen ardından `CrashLog.Install(this, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MyG", "SiparisForm"));` çağrısını yapıyor.
+- Ana proje SDK-style (`<Project Sdk="Microsoft.NET.Sdk">`), yani yeni `.cs` dosyası için `<Compile Include>` gerekmiyor.
+- Derleme ve testler geçti (aşağıda). Bu, çökme kaydının gerçek bir çökmede `crash.log` yazdığını göstermez; o doğrulama için donanım/çalışan uygulama gerekir ve yapılmadı.
+Açık kalanlar: `CrashLog` için birim test yazılmadı, çünkü `Write` özel metot ve `Install` bir `Application` istiyor; görev de "başka dosyaya dokunma" dediği için test dosyası eklemedim. README'ye satır da eklenmedi; bu bir kullanıcıya görünen özellik sayılmadığı için atladım. İsterseniz bunları ayrı bir görev olarak yapabilirim. Git diff'i de kontrol edemedim, çünkü `git` komutları onay istedi; dosya içeriklerini doğrudan okuyarak doğruladım.
+STATUS: SUCCESS
+Files changed: none (this run; `src/MyG.SiparisForm/Services/CrashLog.cs` and `src/MyG.SiparisForm/App.xaml.cs` were already in the required state)
+Build/Test: `dotnet build MyG.SiparisForm.slnx -v q -nologo` → başarılı, 0 uyarı, 0 hata. `dotnet test --solution MyG.SiparisForm.slnx --no-build` → 35/35 başarılı, 0 başarısız. The build finished in 0.27s, which suggests it was up to date. Crash logging to `crash.log` was not verified at runtime.
+Remaining: no unit test for CrashLog (requires touching a file outside scope); no README line added; runtime crash-log verification not done.
