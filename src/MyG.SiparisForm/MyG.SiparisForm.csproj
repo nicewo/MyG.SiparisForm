@@ -33,4 +33,10 @@
     </Content>
   </ItemGroup>
 
+  <!-- Lisans ve üçüncü taraf bildirimleri publish çıktısına kopyalanır. -->
+  <ItemGroup>
+    <None Include="..\..\LICENSE.txt" Link="LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -78,4 +78,4 @@ C# / .NET 10 · WPF · ClosedXML · PdfPig · Velopack
 
 ## Lisans
 
-[GNU GPL v3](LICENSE.txt) · © MYG TECH
+[GNU GPL v3](LICENSE.txt) · © 2026 Muhammed Yusuf Gültekin (MYG TECH) · [Üçüncü taraf bildirimleri](THIRD-PARTY-NOTICES.md)

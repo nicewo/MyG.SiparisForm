@@ -1462,6 +1462,11 @@
                                         VerticalAlignment="Center"
                                         Foreground="{StaticResource TextSecondary}" />
                                 </WrapPanel>
+                                <TextBlock
+                                    Margin="0,14,0,0"
+                                    Foreground="{StaticResource TextSecondary}"
+                                    Text="© 2026 Muhammed Yusuf Gültekin (MYG TECH) · GNU GPL v3 · Üçüncü taraf bildirimleri: THIRD-PARTY-NOTICES.md"
+                                    TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
