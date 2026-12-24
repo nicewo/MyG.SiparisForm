@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using MyG.SiparisForm.Services;
 
@@ -8,6 +9,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        CrashLog.Install(this, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MyG", "SiparisForm"));
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         var settings = AppSettingsService.Load();
