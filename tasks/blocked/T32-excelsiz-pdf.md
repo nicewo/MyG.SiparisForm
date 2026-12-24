@@ -17,3 +17,16 @@ max_turns: 40
 
 ## Verify
 `dotnet build MyG.SiparisForm.slnx -v q -nologo` ve (test projesi varsa) `dotnet test --solution MyG.SiparisForm.slnx --no-build`
+
+
+## BLOCKED (2026-12-24 21:21)
+Görev yapılamadı. Bu ortamda derleme çalışmıyor, hiçbir dosyayı değiştirmedim.
+- **SDK uyuşmazlığı:** `global.json` .NET SDK 10.0.x istiyor (`rollForward: latestFeature`), makinede yalnızca 11.0.101 kurulu. `dotnet add package`, build ve test bu yüzden çalışmıyor.
+- **Engelim:** Doğrulama için `global.json`'u geçici olarak kenara almayı denedim, komut onay istedi ve onay çıkmadı. NuGet sorgusu da onay istedi, bu yüzden `PDFsharp-MigraDoc`'un güncel kararlı sürümünü öğrenemedim.
+- **Neden kod yazmadım:** Derleyemeden ve test edemeden yazılan PDFsharp 6 font çözücü ayarı ile MigraDoc düzeni, "Türkçe karakterler doğru çıkmalı" ölçütünü doğrulayamaz.
+- **Sahibinin seçeneği:** Ya SDK 10.0.x kurulur, ya `global.json` makineye uygun hale getirilir, ya da `global.json`'u geçici kenara alma izni verilir. Sonra görevi tekrar çalıştırın.
+- **Yapılacaklar:** Planım değişmedi: `Services/PdfFormWriter.cs` ve csproj paketi, `ExportPdf_Click`'te Excel varsa mevcut yol yoksa ya da hata verirse yeni yazıcı, README'deki "Excel kurulu olmalı" notu (satır 28 ve 42), testler (5 ve 70 kalem, PdfPig ile çok sayfa ve Türkçe metin).
+STATUS: BLOCKED
+Files changed: none
+Build/Test: çalıştırılamadı. `dotnet add package` SDK uyuşmazlığıyla başarısız oldu (global.json 10.0.100 istiyor, kurulu olan 11.0.101). global.json'u geçici taşıma ve NuGet sorgusu onay gerektirdi.
+Remaining: Tüm görev açık. Önce SDK 10.0.x kurulumu ya da global.json kararı gerekiyor. Donanimda dogrulanmadi (donanım gerektirmiyor, yalnızca ortam engeli).
