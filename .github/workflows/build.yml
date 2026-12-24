@@ -45,6 +45,9 @@ jobs:
       - name: Build
         run: dotnet build MyG.SiparisForm.slnx -c Release --no-restore -p:Version=${{ env.VERSION }}
 
+      - name: Test
+        run: dotnet test --solution MyG.SiparisForm.slnx -c Release
+
       - name: Release gerekli mi? (uygulama dosyaları değişti mi)
         id: changes
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
